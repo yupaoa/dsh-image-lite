@@ -47,3 +47,11 @@ test('locales: meta.title and meta.description in every shipped language', () =>
     assert.ok(meta.description.trim().length > 0, `${language}: meta.description is not empty`)
   }
 })
+
+test('user agent: the version sent upstream tracks the package version', () => {
+  // The UA is a literal because index.js cannot read its own package.json
+  // without a JSON import attribute; this keeps the bump honest.
+  const match = read('index.js').match(/const USER_AGENT = 'dsh-image-lite\/([^']+)'/)
+  assert.ok(match, 'index.js declares USER_AGENT')
+  assert.equal(match[1], manifest.version, 'USER_AGENT must match package.json version')
+})

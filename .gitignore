@@ -5,9 +5,6 @@ PLAN.md
 # Extracted DSH bundle sources kept for local API study (third-party code).
 ref/
 
-# Local asar inspection helpers (they read the developer's own installation).
-tools/
-
 # Runtime output: generated images land here by default.
 generate/
 

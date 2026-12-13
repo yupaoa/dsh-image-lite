@@ -1,6 +1,6 @@
 {
   "name": "dsh-image-lite",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "DSH 生图插件支持双模式生图：直接对话大模型，通过 image_generate_lite 工具生图；或在侧边栏「生图工作台」处理生图任务。",
   "keywords": [
     "deepseek",
@@ -20,7 +20,6 @@
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
-    "./wire": "./wire.js",
     "./icon": "./assets/icon.svg",
     "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json"

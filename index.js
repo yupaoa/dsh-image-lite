@@ -56,22 +56,15 @@ import {
 export const name = 'dsh-image-lite'
 export const inject = ['tools']
 
-/** This entry, owned by this package (self-contained model library). */
-export const ENTRY_NS = 'image-gen-lite'
 /** Loopback RPC channel for the client half. */
 export const RPC_CHANNEL = '/image-gen-lite'
 
-const USER_AGENT = 'dsh-image-lite/0.2.0'
+// Keep in sync with package.json's version; manifest.test.js enforces it.
+const USER_AGENT = 'dsh-image-lite/0.3.0'
 const SUPPORTED_FORMAT = 'openai-images'
 
 /**
- * Mark a schema field volatile when the runtime's schemastery supports it
- * (DSH >= 0.1.6); older runtimes keep the fields as plain defaults.
- */
-const maybeVolatile = (schema) => (schema && typeof schema.volatile === 'function' ? schema.volatile() : schema)
-
-/**
- * Unwrap one config field that may be a live Volatile reference (DSH >= 0.1.6
+ * Unwrap one config field that may be a live Volatile reference (the runtime
  * hot-commits volatile writes into the box) or a plain value.
  */
 export function unwrapVolatile(value) {
@@ -106,49 +99,28 @@ const providerSchema = z.object({
 })
 
 /**
- * All three fields carry schema defaults and are volatile: the client's form
- * decoder validates the described value against this schema, and a form whose
- * value does not pass validation never reaches `status: 'ready'` — which would
+ * Every field carries a default and is volatile: the client's form decoder
+ * validates the described value against this schema, and a form whose value
+ * does not pass validation never reaches `status: 'ready'` — which would
  * deadlock first use (a disabled model picker can never set `active`).
  */
 export const Config = z.object({
-  providers: maybeVolatile(z.array(providerSchema).default([])),
-  active: maybeVolatile(z.object({
+  providers: z.array(providerSchema).default([]).volatile(),
+  active: z.object({
     providerId: z.string().default(''),
     modelId: z.string().default(''),
     baseUrl: z.string().default(''),
     model: z.string().default(''),
     apiKeyEnv: z.string().default(''),
     apiFormat: z.string().default(''),
-  }).default(emptyActive())),
-  activeAspect: maybeVolatile(z.string().default(DEFAULT_ASPECT)),
+  }).default(emptyActive()).volatile(),
+  activeAspect: z.string().default(DEFAULT_ASPECT).volatile(),
   // Where generated images are written. Empty means the default of
   // `<session workspace>/generate/image`, so clearing the field restores it.
-  outputDir: maybeVolatile(z.string().default('')),
+  outputDir: z.string().default('').volatile(),
   // Whether the sidebar studio (tab + header button) is offered at all.
-  sidebarEnabled: maybeVolatile(z.boolean().default(true)),
+  sidebarEnabled: z.boolean().default(true).volatile(),
 })
-
-/** Project a raw `providers` config value onto the provider shape. */
-export function providersFromConfig(config) {
-  const raw = unwrapVolatile(config?.providers)
-  if (!Array.isArray(raw)) return []
-  return raw
-    .filter((p) => p && typeof p === 'object' && typeof p.id === 'string' && p.id.length > 0)
-    .map((p) => ({
-      id: p.id,
-      name: typeof p.name === 'string' ? p.name : p.id,
-      baseUrl: typeof p.baseUrl === 'string' ? p.baseUrl : '',
-      apiFormat: typeof p.apiFormat === 'string' && p.apiFormat ? p.apiFormat : 'openai-images',
-      apiKeyEnv: typeof p.apiKeyEnv === 'string' ? p.apiKeyEnv : '',
-      apiKeyHint: typeof p.apiKeyHint === 'string' ? p.apiKeyHint : '',
-      models: Array.isArray(p.models)
-        ? p.models
-          .filter((m) => m && typeof m === 'object' && typeof m.id === 'string' && m.id.length > 0)
-          .map((m) => ({ id: m.id, name: typeof m.name === 'string' ? m.name : m.id }))
-        : [],
-    }))
-}
 
 /** Project a raw `active` config value onto the six-field shape. */
 export function activeFromConfig(config) {
@@ -347,7 +319,6 @@ async function postEdit({ editsUrl, generationsUrl, apiKey, fields, refs, body, 
       if (index === shapes.length - 1) throw pickEditError(shapes)
     }
   }
-  throw new Error('image_generate_lite: the edit request was rejected by every supported body shape')
 }
 
 /**
@@ -357,7 +328,6 @@ async function postEdit({ editsUrl, generationsUrl, apiKey, fields, refs, body, 
 async function generateImages({ active, aspect, prompt, quality, refs, apiKey, signal }) {
   const editing = refs.length > 0
   const url = joinEndpoint(active.baseUrl, editing ? '/images/edits' : '/images/generations')
-  let lastError = null
   for (let attempt = 0; attempt <= 1; attempt++) {
     const size = sizeForAspect(aspect, attempt)
     const fields = { model: active.model, prompt, size, quality }
@@ -390,12 +360,10 @@ async function generateImages({ active, aspect, prompt, quality, refs, apiKey, s
       if (signal?.aborted === true || isAbortError(error)) throw error
       const retryable = error instanceof HttpStatusError && error.status === 400
         && attempt === 0 && hasSizeFallback(aspect, 0)
-      lastError = error
       if (!retryable) throw error
       // otherwise fall through to attempt 1 with the fallback size
     }
   }
-  throw lastError
 }
 
 function refToImageRef(ref) {

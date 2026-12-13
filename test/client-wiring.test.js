@@ -57,7 +57,6 @@ function runClient(options = {}) {
 
   // Client modules are plain scripts; evaluate in a scope that provides
   // `window` and a capturing require.
-  const factoryRegistry = {}
   const require = (id) => {
     if (id === 'react') return react
     if (id.startsWith('@deepseek-ai/')) return {}
@@ -513,7 +512,7 @@ test('the sidebar studio can be switched off from the settings card', () => {
   // The card switch writes one boolean; the studio seats live behind a gate that
   // reads it, so turning it off unregisters the tab, its guide card and the
   // header button (turning it back on restores them on the next window refresh).
-  assert.match(hostSourceForSwitch, /sidebarEnabled: maybeVolatile\(z\.boolean\(\)\.default\(true\)\)/)
+  assert.match(hostSourceForSwitch, /sidebarEnabled: z\.boolean\(\)\.default\(true\)\.volatile\(\)/)
   assert.match(clientSource, /function sidebarStudioEnabled\(lite\) \{/)
   assert.match(clientSource, /return value\?\.sidebarEnabled !== false/)
   assert.match(clientSource, /if \(!sidebarStudioEnabled\(lite\)\) return/)
@@ -542,11 +541,19 @@ test('the image lightbox is a full-window viewer, not a pane-local overlay', () 
   assert.match(clientSource, /portalFactory = reactDom\.createPortal/)
   assert.match(clientSource, /return portalFactory\(overlay, document\.body\)/)
 
-  // Geometry: pinned to all four viewport edges, above every DSH layer.
+  // Geometry: pinned to the viewport, inset by the desktop title bar band, above
+  // every DSH layer. The band is what keeps the close button clear of the
+  // window controls (the shell stamps the height on <html>); the image fills
+  // the remaining box instead of hardcoding 96vw/92vh, which overflowed it.
   assert.match(clientSource, /className: 'dsh-igl-lightbox'/)
-  assert.match(clientSource, /position: 'fixed', top: 0, left: 0, right: 0, bottom: 0/)
+  assert.match(clientSource, /position: 'fixed', top: 'var\(--dsh-windows-titlebar-height, 0px\)', left: 0, right: 0, bottom: 0/)
   assert.match(clientSource, /zIndex: 2147483000/)
-  assert.match(clientSource, /maxWidth: '96vw', maxHeight: '92vh'/)
+  assert.match(clientSource, /maxWidth: '100%', maxHeight: '100%'/)
+  // The close button owns a row of its own inside the viewer, so it can never
+  // float on top of the image it dismisses.
+  assert.match(clientSource, /flexDirection: 'column'/)
+  assert.match(clientSource, /flex: 'none', display: 'flex', justifyContent: 'flex-end', padding: '10px 12px'/)
+  assert.doesNotMatch(clientSource, /'aria-label': t\('tvClose'\),\s*style: \{\s*position: 'absolute'/)
 
   // While it is open the page behind it must not scroll, and closing restores it.
   assert.match(clientSource, /document\.body\.style\.overflow = 'hidden'/)

@@ -13,7 +13,9 @@ DSH 生图插件支持**双模式生图**：
 自包含、无外部依赖，密钥经 DSH 核心凭据服务解析。
 
 > **环境要求**：DSH `>= 0.2.2-rc.5`，Node.js `^22.19.0 || >= 24.0.0`（随宿主）。
-> 低于该版本的 DSH 不保证可用：本插件依赖的 `configForms`、右栏标签注册等接口在 0.2.1 系列才稳定；当前已验证版本为 DSH `0.2.2-rc.5`（含 0.2.2-rc.3 → rc.5 的升级兼容性核对）。
+> 低于该版本的 DSH 不保证可用：本插件依赖的 `configForms`、右栏标签注册等接口在 0.2.1 系列才稳定。
+> 已验证版本：DSH `0.2.2-rc.5` 与 `0.3.0-rc.1` —— 0.3 上实测通过工具注册、系统提示段注入、
+> 右栏 tab 落位、`/image-gen-lite/*` RPC 路由（未登录 401、未知通道 405）与插件配置投影。
 
 ## 两种生图模式
 
@@ -123,8 +125,11 @@ dsh plugin --profile desktop add link:D:\path\to\dsh-image-lite
 ## 开发
 
 ```bash
-node test/wire.test.js           # 纯函数单测（比例映射/回退、wire 体、refs 校验）
-node test/client-wiring.test.js  # client 接线 + 模型库纯函数
+npm test                          # 等价于 node --test test/*.test.js
+node test/wire.test.js            # 纯函数单测（比例映射/回退、wire 体、refs 校验）
+node test/host-rpc.test.js        # 宿主 RPC 接线（register(scoped, …) + 桥接中止信号）
+node test/client-wiring.test.js   # client 接线 + 模型库纯函数
+node test/manifest.test.js        # 清单/图标/本地化/UA 版本一致性
 ```
 
 测试不需要任何外部服务或密钥；`index.js` / `client.js` / `wire.js` 三个入口的分工见源码顶部注释。
@@ -150,8 +155,10 @@ runtime dependencies, and API keys are resolved through DSH's credential service
 
 > **Requirements**: DSH `>= 0.2.2-rc.5`, Node.js `^22.19.0 || >= 24.0.0` (provided by the host).
 > Older DSH builds are not supported: the `configForms` and right-sidebar tab APIs this plugin
-> relies on only settled in the 0.2.1 series; the verified version is DSH `0.2.2-rc.5`
-> (including a compatibility check of the 0.2.2-rc.3 → rc.5 upgrade).
+> relies on only settled in the 0.2.1 series.
+> Verified on DSH `0.2.2-rc.5` and `0.3.0-rc.1`: on 0.3 the tool registration, the system-prompt
+> section, the sidebar tab seat, the `/image-gen-lite/*` RPC route (401 unauthenticated,
+> 405 unknown channel) and the config projection were all exercised.
 
 ### The two modes
 
@@ -284,8 +291,11 @@ credential service and the config only keeps the env-var name and a mask such as
 ### Development
 
 ```bash
-node test/wire.test.js           # pure helpers (aspect fallback, wire bodies, ref validation)
-node test/client-wiring.test.js  # client wiring + model-library helpers
+npm test                          # same as node --test test/*.test.js
+node test/wire.test.js            # pure helpers (aspect fallback, wire bodies, ref validation)
+node test/host-rpc.test.js        # host RPC wiring (register(scoped, …) + bridged abort signal)
+node test/client-wiring.test.js   # client wiring + model-library helpers
+node test/manifest.test.js        # manifest, icon, locales, user-agent version
 ```
 
 The tests need no network, keys or external services. The roles of `index.js`,

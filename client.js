@@ -111,6 +111,8 @@ window.__ModuleLoader__.load({
     const TAB_ID = 'dsh-image-lite'
     const TAB_KIND = 'image-gen-lite'
     const TOOL_NAME = 'image_generate_lite'
+    // Upstream of this file: index.js / wire.js own the same values. A client
+    // bundle cannot import them, so keep the two sides in step by hand.
     const ASPECTS = ['1:1', '3:2', '2:3', '3:4', '4:3', '16:9', '9:16', 'auto']
     const SUPPORTED_FORMAT = 'openai-images'
     const MAX_REFS = 5
@@ -754,26 +756,42 @@ window.__ModuleLoader__.load({
       const overlay = React.createElement('div', {
         role: 'dialog', 'aria-modal': 'true', 'aria-label': t('tvDialog'), className: 'dsh-igl-lightbox',
         style: {
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 2147483000,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: 'rgba(0,0,0,.82)', padding: 24,
+          // The desktop shell paints its own title bar across the window top and
+          // stamps `--dsh-windows-titlebar-height` on <html> (40px on Windows), so
+          // a viewport-anchored overlay puts the close button under the window
+          // controls. Start below that band; in a plain browser the var is unset
+          // and the overlay stays full-window.
+          position: 'fixed', top: 'var(--dsh-windows-titlebar-height, 0px)', left: 0, right: 0, bottom: 0,
+          zIndex: 2147483000,
+          // A column, not a centered stack: the close affordance gets its own row,
+          // so it can never sit on top of the image it is dismissing.
+          display: 'flex', flexDirection: 'column',
+          background: 'rgba(0,0,0,.82)',
         },
         onClick: onClose,
       },
-        React.createElement('img', {
-          src, alt: t('tvImage'),
-          style: { maxWidth: '96vw', maxHeight: '92vh', width: 'auto', height: 'auto', objectFit: 'contain', borderRadius: 4, boxShadow: '0 18px 60px rgba(0,0,0,.55)' },
-          onClick: (event) => event.stopPropagation(),
-        }),
-        React.createElement('button', {
-          type: 'button', 'aria-label': t('tvClose'),
-          style: {
-            position: 'fixed', top: 16, right: 16, width: 36, height: 36, border: 'none',
-            borderRadius: '50%', cursor: 'pointer', background: 'rgba(255,255,255,.18)', color: '#fff',
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          },
-          onClick: onClose,
-        }, React.createElement(IconClose, { size: 16 })),
+        React.createElement('div', {
+          style: { flex: 'none', display: 'flex', justifyContent: 'flex-end', padding: '10px 12px' },
+        },
+          React.createElement('button', {
+            type: 'button', 'aria-label': t('tvClose'),
+            style: {
+              width: 36, height: 36, border: 'none', borderRadius: '50%', cursor: 'pointer',
+              background: 'rgba(255,255,255,.18)', color: '#fff',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+            },
+            onClick: (event) => { event.stopPropagation(); onClose() },
+          }, React.createElement(IconClose, { size: 16 })),
+        ),
+        React.createElement('div', {
+          style: { flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 24px 24px' },
+        },
+          React.createElement('img', {
+            src, alt: t('tvImage'),
+            style: { maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', borderRadius: 4, boxShadow: '0 18px 60px rgba(0,0,0,.55)' },
+            onClick: (event) => event.stopPropagation(),
+          }),
+        ),
       )
 
       // No portal runtime (older bundle): still better than a clipped overlay.

@@ -16,6 +16,7 @@ import {
   buildOpenAiImagesBody,
   buildEditFormData,
   buildEditJsonBody,
+  buildImg2ImgBody,
   omitResponseFormat,
   decodeDataUrl,
   base64ToBytes,
@@ -281,5 +282,23 @@ test('buildEditJsonBody: several refs also carry the legacy images array; respon
   assert.equal(body.images.length, 2)
   assert.equal(body.images[0].image_url, REF_PNG)
   assert.equal(body.response_format, undefined)
+  assert.equal(body.size, undefined)
+})
+
+test('buildImg2ImgBody: generations endpoint with the source inline, never response_format', () => {
+  const body = buildImg2ImgBody({ model: 'm', prompt: ' cool it down ', size: '1024x1024', quality: 'auto', references: [REF_PNG] })
+  assert.deepEqual(body, { model: 'm', prompt: 'cool it down', n: 1, image: REF_PNG, size: '1024x1024' })
+  assert.equal(body.images, undefined)
+  assert.equal(body.quality, undefined)
+  // This shape exists for gateways that reject response_format on generations.
+  assert.equal(body.response_format, undefined)
+})
+
+test('buildImg2ImgBody: several refs also carry the images array; quality passes through', () => {
+  const body = buildImg2ImgBody({ model: 'm', prompt: 'p', size: undefined, quality: 'high', references: [REF_PNG, REF_PNG] })
+  assert.equal(body.image, REF_PNG)
+  assert.equal(body.images.length, 2)
+  assert.equal(body.images[1].image_url, REF_PNG)
+  assert.equal(body.quality, 'high')
   assert.equal(body.size, undefined)
 })
