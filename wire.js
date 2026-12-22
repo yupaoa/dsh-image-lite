@@ -321,3 +321,116 @@ export function errorDetail(payload, status) {
     : payload?.error?.message ?? payload?.message ?? payload?.error?.status
   return detail && String(detail).length > 0 ? String(detail) : `image API error (HTTP ${status})`
 }
+
+/** Provider formats whose API exposes an OpenAI-style authenticated GET /models. */
+export const MODEL_LIST_FORMATS = Object.freeze(['openai-images', 'openai-chat-image', 'xai-images'])
+
+/**
+ * The model-list endpoint for a configured Base URL. A Base URL that already
+ * names /models is kept as-is; query and hash fragments are discarded so a
+ * pasted link cannot smuggle cache-busting or unrelated parameters into it.
+ */
+export function modelsEndpoint(baseUrl) {
+  const raw = String(baseUrl ?? '').trim().replace(/\/+$/, '')
+  if (!raw) throw new Error('image_generate_lite: provider has no Base URL')
+  let url
+  try {
+    url = new URL(raw)
+  } catch {
+    throw new Error('image_generate_lite: provider Base URL must be an http(s) URL')
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error('image_generate_lite: provider Base URL must be an http(s) URL')
+  }
+  const path = url.pathname.replace(/\/+$/, '')
+  url.pathname = path.endsWith('/models') ? path : `${path}/models`
+  url.search = ''
+  url.hash = ''
+  return url.toString()
+}
+
+/**
+ * Normalize the common /models response shapes into the plugin's
+ * `{ id, name }` model entries. Missing ids are unusable; repeated ids keep
+ * the first occurrence, and a missing display name falls back to the id.
+ */
+export function parseModelsPayload(payload) {
+  const entries = Array.isArray(payload)
+    ? payload
+    : payload !== null && typeof payload === 'object'
+      ? Array.isArray(payload.data)
+        ? payload.data
+        : Array.isArray(payload.models) ? payload.models : null
+      : null
+  if (entries === null) {
+    throw new Error('image_generate_lite: model list response has an unsupported shape')
+  }
+  const models = []
+  const seen = new Set()
+  for (const entry of entries) {
+    let rawId
+    let rawName
+    if (typeof entry === 'string') {
+      rawId = entry
+    } else if (entry !== null && typeof entry === 'object') {
+      rawId = entry.id
+      rawName = typeof entry.name === 'string' && entry.name.trim()
+        ? entry.name
+        : entry.display_name
+    }
+    const id = typeof rawId === 'string' ? rawId.trim() : ''
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    const name = typeof rawName === 'string' && rawName.trim() ? rawName.trim() : id
+    models.push({ id, name })
+  }
+  return models
+}
+
+/**
+ * Ask an OpenAI-compatible provider for its models with the target and key
+ * taken from the provider editor (not from saved config yet). Redirects are
+ * refused so a bearer token is never replayed to a different origin.
+ */
+export async function discoverOpenAiModels({
+  url, apiKey, signal, fetchImpl = fetch, userAgent = 'dsh-image-lite/unknown',
+}) {
+  const headers = { accept: 'application/json', 'user-agent': userAgent }
+  if (typeof apiKey === 'string' && apiKey.trim()) headers.authorization = `Bearer ${apiKey.trim()}`
+  const init = { method: 'GET', redirect: 'error', headers }
+  if (signal !== undefined) init.signal = signal
+  let response
+  try {
+    response = await fetchImpl(url, init)
+  } catch (error) {
+    if (signal?.aborted === true) throw error
+    throw new Error(`image_generate_lite: model list request failed: ${error?.message ?? String(error)}`)
+  }
+  let rawText
+  try {
+    rawText = await response.text()
+  } catch (error) {
+    if (signal?.aborted === true) throw error
+    throw new Error(`image_generate_lite: could not read the model list response: ${error?.message ?? String(error)}`)
+  }
+  let payload
+  let parsed = true
+  try {
+    payload = JSON.parse(rawText)
+  } catch {
+    parsed = false
+  }
+  if (!response.ok) {
+    const text = String(rawText ?? '').replace(/\s+/g, ' ').trim().slice(0, 240)
+    const detail = parsed ? errorDetail(payload, response.status) : text || `model list failed (HTTP ${response.status})`
+    throw new HttpStatusError(
+      response.status,
+      `image_generate_lite: model list failed (HTTP ${response.status}): ${detail}`,
+      parsed ? payload : undefined,
+    )
+  }
+  if (!parsed) {
+    throw new Error(`image_generate_lite: model list response was not valid JSON (HTTP ${response.status})`)
+  }
+  return parseModelsPayload(payload)
+}

@@ -597,3 +597,141 @@ test('an image tile reloads when its loader is rebuilt', () => {
   assert.match(clientSource, /\}, \[key, tick, load\]\)/)
   assert.doesNotMatch(clientSource, /\}, \[key, tick\]\)/)
 })
+
+test('structured model rows ignore blank rows and validate incomplete or duplicate ids', () => {
+  const { module } = runClient()
+  const lib = module.lib
+  assert.deepEqual(lib.normalizeModelRows([
+    { id: ' image-2 ', name: ' Image Two ' },
+    { id: '', name: '' },
+    { id: 'image-1', name: '' },
+  ]), {
+    models: [
+      { id: 'image-2', name: 'Image Two' },
+      { id: 'image-1', name: 'image-1' },
+    ],
+  })
+  assert.deepEqual(lib.normalizeModelRows([{ id: '  ', name: 'Name only' }]), {
+    error: 'modelIdRequired', index: 0,
+  })
+  assert.deepEqual(lib.normalizeModelRows([
+    { id: 'dup', name: 'One' },
+    { id: 'dup', name: 'Two' },
+  ]), {
+    error: 'modelIdDuplicate', index: 1, id: 'dup',
+  })
+})
+
+test('provider drafts hold model rows and saving uses the structured list', () => {
+  const { module } = runClient()
+  const lib = module.lib
+  const draft = lib.draftFromProvider({
+    id: 'agnes', name: 'Agnes', baseUrl: 'https://api.example/v1',
+    apiKeyEnv: 'IMAGE_GEN_AGNES_API_KEY',
+    models: [{ id: 'm1', name: 'm1' }, { id: 'm2', name: 'Pretty Two' }],
+  })
+  assert.deepEqual(draft.models, [
+    { id: 'm1', name: '' },
+    { id: 'm2', name: 'Pretty Two' },
+  ])
+  const out = lib.providerFromDraft({
+    isNew: true, id: 'fresh', name: 'Fresh', baseUrl: 'https://api.example/v1',
+    models: [
+      { id: ' m1 ', name: ' Model One ' },
+      { id: '', name: '' },
+      { id: 'm2', name: '' },
+    ],
+  }, [])
+  assert.equal(out.error, undefined)
+  assert.deepEqual(out.provider.models, [
+    { id: 'm1', name: 'Model One' },
+    { id: 'm2', name: 'm2' },
+  ])
+  const invalid = lib.providerFromDraft({
+    isNew: true, id: 'fresh', name: 'Fresh', models: [{ id: 'm1' }, { id: 'm1' }],
+  }, [])
+  assert.equal(invalid.error, 'modelIdDuplicate')
+  assert.equal(invalid.modelIndex, 1)
+  assert.equal(invalid.modelId, 'm1')
+})
+
+test('the discovery payload uses the draft key first and otherwise names only a saved provider', () => {
+  const { module } = runClient()
+  const build = module.lib.discoveryPayloadFor
+  assert.deepEqual(build({
+    isNew: true, baseUrl: ' https://api.example/v1/ ', apiFormat: 'openai-images',
+    apiKeyMode: 'key', apiKey: ' sk-draft ', apiKeyEnv: 'OLD_CREDENTIAL',
+  }), {
+    baseUrl: 'https://api.example/v1/', apiFormat: 'openai-images', apiKey: 'sk-draft',
+  })
+  assert.deepEqual(build({
+    isNew: false, id: 'agnes',
+    baseUrl: 'https://api.example/v1', apiFormat: 'openai-images',
+    apiKeyMode: 'key', apiKey: '', apiKeyEnv: 'IMAGE_GEN_AGNES_API_KEY',
+  }), {
+    baseUrl: 'https://api.example/v1', apiFormat: 'openai-images', providerId: 'agnes',
+  })
+  assert.deepEqual(build({
+    isNew: true,
+    baseUrl: 'https://api.example/v1', apiFormat: 'openai-chat-image',
+    apiKeyMode: 'env', apiKey: 'stale-value', apiKeyEnv: 'MY_KEY',
+  }), {
+    baseUrl: 'https://api.example/v1', apiFormat: 'openai-chat-image',
+  })
+  assert.deepEqual(build({
+    isNew: false, id: 'agnes',
+    baseUrl: 'https://api.example/v1', apiFormat: 'openai-images',
+    apiKeyMode: 'env', apiKey: '', apiKeyEnv: 'IMAGE_GEN_AGNES_API_KEY',
+  }), {
+    baseUrl: 'https://api.example/v1', apiFormat: 'openai-images', providerId: 'agnes',
+  })
+})
+
+test('adopting discovered models appends only selected new ids and keeps existing rows', () => {
+  const { module } = runClient()
+  const merged = module.lib.mergeDiscoveredModels(
+    [{ id: 'existing', name: 'My Name' }, { id: '', name: '' }],
+    [
+      { id: 'existing', name: 'Server Name' },
+      { id: 'new-1', name: 'New One' },
+      { id: 'new-2', name: 'new-2' },
+      { id: 'not-picked', name: 'Not Picked' },
+    ],
+    ['new-1', 'new-2', 'existing', 'new-1'],
+  )
+  assert.deepEqual(merged, [
+    { id: 'existing', name: 'My Name' },
+    { id: '', name: '' },
+    { id: 'new-1', name: 'New One' },
+    { id: 'new-2', name: '' },
+  ])
+})
+
+test('provider form uses structured rows, full-width format select, and discovery UI', () => {
+  const { module } = runClient()
+  assert.deepEqual(module.lib.MODEL_LIST_FORMATS, ['openai-images', 'openai-chat-image', 'xai-images'])
+  assert.ok(module.lib.normalizeModelRows && module.lib.discoveryPayloadFor && module.lib.mergeDiscoveredModels)
+  // The format select used to live in one half-width grid cell with a 220px cap.
+  assert.doesNotMatch(clientSource, /maxWidth: 220/)
+  const formatAt = clientSource.indexOf("t('providerFormat')")
+  const formatBlock = clientSource.slice(formatAt - 250, formatAt + 500)
+  assert.match(formatBlock, /gridColumn: '1 \/ -1'/)
+  // The textarea-per-provider editor is gone.
+  assert.doesNotMatch(clientSource, /value: value\.modelsText/)
+  assert.doesNotMatch(clientSource, /React\.createElement\('textarea'/)
+  assert.match(clientSource, /const addModel = \(\) =>/)
+  assert.match(clientSource, /React\.createElement\('input'[\s\S]{0,400}value: row\.id/)
+  assert.match(clientSource, /React\.createElement\('input'[\s\S]{0,400}value: row\.name/)
+  assert.match(clientSource, /rpcCall\(rpc, 'discoverModels'/)
+  assert.match(clientSource, /t\('fetchModels'\)/)
+  assert.match(clientSource, /t\('fetchAdopt'\)/)
+  assert.match(clientSource, /t\('addModel'\)/)
+  assert.match(clientSource, /dsh-igl-candidate/)
+  assert.match(clientSource, /t\('fetchClose'\)/)
+  assert.match(clientSource, /fetchClose: '关闭'/)
+  assert.match(clientSource, /MODEL_FETCH_TIMEOUT_MS = 15000/)
+  assert.match(clientSource, /const discoverAbort = React\.useRef\(null\)/)
+  assert.match(clientSource, /rpcCall\(rpc, 'discoverModels', discoveryPayloadFor\(value\), controller\.signal\)/)
+  assert.match(clientSource, /t\('fetchTimeout'\)/)
+  assert.match(clientSource, /React\.useEffect\(\(\) => \(\) => \{[\s\S]{0,160}discoverAbort\.current = null[\s\S]{0,80}pending\?\.abort\(\)/)
+})

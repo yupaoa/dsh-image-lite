@@ -123,6 +123,10 @@ window.__ModuleLoader__.load({
       { id: 'gemini-image', note: 'generateContent' },
       { id: 'openai-chat-image', note: 'chat completions' },
     ]
+    // Keep in sync with wire.js MODEL_LIST_FORMATS: these expose an
+    // OpenAI-style authenticated GET /models endpoint.
+    const MODEL_LIST_FORMATS = ['openai-images', 'openai-chat-image', 'xai-images']
+    const MODEL_FETCH_TIMEOUT_MS = 15000
 
     const en = {
       title: 'Image studio',
@@ -188,7 +192,31 @@ window.__ModuleLoader__.load({
       keyReplaceHint: 'The old value here is not a credential name — paste the API key to replace it.',
       keyWriteFailed: 'Could not store the API key: {reason}',
       providerModels: 'Models',
-      modelsHint: 'One model per line: `id` or `id  display name`.',
+      modelsHint: 'A model ID is required. The display name is optional and defaults to the ID.',
+      addModel: 'Add model',
+      removeModel: 'Remove model',
+      modelId: 'Model ID',
+      modelName: 'Display name',
+      modelIdPlaceholder: 'Model ID',
+      modelNamePlaceholder: 'Display name',
+      modelIdRequired: 'Model #{n} needs an ID.',
+      modelIdDuplicate: 'Model ID "{id}" is used more than once.',
+      fetchModels: 'Fetch available models',
+      fetchingModels: 'Fetching…',
+      fetchNeedsBaseUrl: 'Enter a valid http(s) Base URL first.',
+      fetchUnsupported: 'Automatic model discovery is only available for OpenAI-compatible formats.',
+      fetchNoRpc: 'The connection service is unavailable; add models manually.',
+      fetchEmpty: 'The endpoint returned no models. Add one manually below.',
+      fetchFailed: 'Could not fetch models: {reason}',
+      fetchTimeout: 'Request timed out (15 seconds).',
+      fetchEnvSaveFirst: 'Save the provider first to reuse its credential name, or paste a key to fetch now.',
+      fetchSavedKeyHint: 'Stored credentials are reused only for the saved provider target. Save changes or paste a key to fetch.',
+      availableModels: 'Available models',
+      fetchAdopt: 'Add selected',
+      fetchSelectAll: 'Select all',
+      fetchDeselectAll: 'Clear selection',
+      fetchAlreadyAdded: 'Added',
+      fetchClose: 'Close',
       save: 'Save',
       cancel: 'Cancel',
       deleteProvider: 'Delete',
@@ -279,7 +307,31 @@ window.__ModuleLoader__.load({
       keyReplaceHint: '原来那串不是凭据名，粘贴 API 密钥即可替换。',
       keyWriteFailed: '密钥保存失败：{reason}',
       providerModels: '模型',
-      modelsHint: '每行一个模型：`id` 或 `id  显示名`。',
+      modelsHint: '模型 ID 必填；显示名称可留空，默认与 ID 相同。',
+      addModel: '添加模型',
+      removeModel: '删除模型',
+      modelId: '模型 ID',
+      modelName: '显示名称',
+      modelIdPlaceholder: '模型 ID',
+      modelNamePlaceholder: '显示名称',
+      modelIdRequired: '第 {n} 个模型还没有填写 ID。',
+      modelIdDuplicate: '模型 ID「{id}」重复了。',
+      fetchModels: '获取可用模型',
+      fetchingModels: '获取中…',
+      fetchNeedsBaseUrl: '请先填写有效的 http(s) Base URL。',
+      fetchUnsupported: '当前接口格式不支持自动获取模型，请手动填写。',
+      fetchNoRpc: '连接服务不可用，请手动填写模型。',
+      fetchEmpty: '接口没有返回可用模型，可以在下方手动添加。',
+      fetchFailed: '获取模型失败：{reason}',
+      fetchTimeout: '请求超时（15 秒）。',
+      fetchEnvSaveFirst: '环境变量凭据请先保存供应商再获取，或直接填入密钥。',
+      fetchSavedKeyHint: '已存凭据只用于已保存的供应商地址与格式；请先保存更改或填入密钥再获取。',
+      availableModels: '可用模型',
+      fetchAdopt: '加入所选',
+      fetchSelectAll: '全选',
+      fetchDeselectAll: '取消全选',
+      fetchAlreadyAdded: '已添加',
+      fetchClose: '关闭',
       save: '保存',
       cancel: '取消',
       deleteProvider: '删除',
@@ -360,8 +412,6 @@ window.__ModuleLoader__.load({
         '.dsh-igl-select:disabled{opacity:.5;cursor:default}',
         '.dsh-igl-input{box-sizing:border-box;height:32px;width:100%;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:0 10px;font:inherit;font-size:14px;line-height:22px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}',
         '.dsh-igl-input:focus{outline:none;border-color:var(--dsw-alias-interactive-bg-selected,var(--dsw-alias-border-l3))}',
-        '.dsh-igl-textarea{box-sizing:border-box;width:100%;min-height:64px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;line-height:20px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);resize:vertical}',
-        '.dsh-igl-textarea:focus{outline:none;border-color:var(--dsw-alias-interactive-bg-selected,var(--dsw-alias-border-l3))}',
         '.dsh-igl-btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:28px;padding:0 10px;border-radius:14px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}',
         '.dsh-igl-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
         '.dsh-igl-btn:disabled{opacity:.5;cursor:default}',
@@ -379,6 +429,10 @@ window.__ModuleLoader__.load({
         '.dsh-igl-badgeset{box-sizing:border-box;display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:10px;font:inherit;font-size:11px;line-height:18px;flex:none;color:var(--dsw-alias-state-success-primary,var(--dsw-alias-label-tertiary))}',
         '.dsh-igl-badgeset.off{color:var(--dsw-alias-state-error-primary,var(--dsw-alias-label-tertiary))}',
         '.dsh-igl-mchip{box-sizing:border-box;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px 0 10px;border-radius:12px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}',
+        '.dsh-igl-candidate{box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer}',
+        '.dsh-igl-candidate:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+        '.dsh-igl-candidate input{flex:none;margin:0;accent-color:var(--dsw-alias-button-primary-fill,#3b82f6)}',
+        '.dsh-igl-candidate.added{cursor:default;opacity:.6}',
       ].join('')
       document.head.appendChild(tag)
     }
@@ -540,6 +594,75 @@ window.__ModuleLoader__.load({
         models.push({ id, name: parts.join(' ').trim() || id })
       }
       return models
+    }
+
+    /**
+     * Normalize the structured model editor rows. Entirely blank rows are
+     * ignored (an accidental "add" should not block saving). A display name
+     * without an id, or a repeated id, is reported instead of being dropped.
+     */
+    function normalizeModelRows(rows) {
+      const models = []
+      const seen = new Set()
+      for (const [index, row] of (Array.isArray(rows) ? rows : []).entries()) {
+        const id = String(row?.id ?? '').trim()
+        const name = String(row?.name ?? '').trim()
+        if (!id && !name) continue
+        if (!id) return { error: 'modelIdRequired', index }
+        if (seen.has(id)) return { error: 'modelIdDuplicate', index, id }
+        seen.add(id)
+        models.push({ id, name: name || id })
+      }
+      return { models }
+    }
+
+    /**
+     * The editor draft → discoverModels payload. A newly typed key is sent
+     * directly; otherwise only a saved provider id can opt into the host's
+     * stored credential. Raw credential/env names are never sent over RPC.
+     */
+    function discoveryPayloadFor(draft) {
+      const payload = {
+        baseUrl: String(draft?.baseUrl ?? '').trim(),
+        apiFormat: draft?.apiFormat || SUPPORTED_FORMAT,
+      }
+      const typedKey = String(draft?.apiKey ?? '').trim()
+      if (draft?.apiKeyMode !== 'env' && typedKey) payload.apiKey = typedKey
+      else if (draft?.isNew === false && String(draft?.id ?? '').trim()) payload.providerId = String(draft.id).trim()
+      return payload
+    }
+
+    /**
+     * Append the selected discovered models to the draft without touching any
+     * existing row. A discovered name equal to its id is left blank so the
+     * "defaults to id" placeholder remains meaningful.
+     */
+    function mergeDiscoveredModels(rows, candidates, selectedIds) {
+      const base = (Array.isArray(rows) ? rows : []).map((row) => ({
+        id: String(row?.id ?? ''),
+        name: String(row?.name ?? ''),
+      }))
+      const selected = new Set(selectedIds instanceof Set ? selectedIds : (Array.isArray(selectedIds) ? selectedIds : []))
+      const seen = new Set(base.map((row) => row.id.trim()).filter(Boolean))
+      const additions = []
+      for (const candidate of Array.isArray(candidates) ? candidates : []) {
+        const id = String(candidate?.id ?? '').trim()
+        if (!id || !selected.has(id) || seen.has(id)) continue
+        seen.add(id)
+        const name = String(candidate?.name ?? '').trim()
+        additions.push({ id, name: name && name !== id ? name : '' })
+      }
+      return [...base, ...additions]
+    }
+
+    /** True when a Base URL is an absolute http(s) URL the host can probe. */
+    function isHttpUrl(value) {
+      try {
+        const protocol = new URL(String(value ?? '').trim()).protocol
+        return protocol === 'http:' || protocol === 'https:'
+      } catch {
+        return false
+      }
     }
 
     /** A fresh, unique-enough provider id from a display name. */
@@ -941,7 +1064,10 @@ window.__ModuleLoader__.load({
         setProviderError('')
         const outcome = providerFromDraft(draft, providers)
         if (outcome.error) {
-          setProviderError(t(outcome.error))
+          setProviderError(t(outcome.error, {
+            n: (outcome.modelIndex ?? 0) + 1,
+            id: outcome.modelId ?? '',
+          }))
           return
         }
         const provider = outcome.provider
@@ -1023,6 +1149,7 @@ window.__ModuleLoader__.load({
       // Stale: the selection names a provider/model the library no longer has.
       const activeProvider = active?.providerId ? providers.find((p) => p.id === active.providerId) : undefined
       const activeStale = !!active?.providerId && !(activeProvider?.models ?? []).some((m) => m?.id === active?.modelId)
+      const rpc = typeof ctx.get === 'function' ? ctx.get('connection')?.rpc : undefined
 
       return React.createElement('div', { style: css.card },
         React.createElement('p', { style: css.heading }, t('cardTitle')),
@@ -1053,6 +1180,7 @@ window.__ModuleLoader__.load({
               key: editing.id || 'new', // remount so the draft resets when switching providers
               draft: editing,
               t,
+              rpc,
               formats: API_FORMATS,
               busy: saving,
               onCancel: () => { setEditing(null); setProviderError('') },
@@ -1255,7 +1383,7 @@ window.__ModuleLoader__.load({
         void providers
         return {
           isNew: true, id: '', name: '', baseUrl: '', apiFormat: SUPPORTED_FORMAT,
-          apiKeyEnv: '', apiKeyHint: '', apiKeyMode: 'key', apiKey: '', modelsText: '',
+          apiKeyEnv: '', apiKeyHint: '', apiKeyMode: 'key', apiKey: '', models: [],
         }
       }
       const hasStoredKey = typeof provider.apiKeyHint === 'string' && provider.apiKeyHint.length > 0
@@ -1272,7 +1400,12 @@ window.__ModuleLoader__.load({
         // that mode; anything else is a key the user has to paste again.
         apiKeyMode: !hasStoredKey && pointsAtName ? 'env' : 'key',
         apiKey: '',
-        modelsText: (provider.models ?? []).map((m) => (m.name && m.name !== m.id ? `${m.id}  ${m.name}` : m.id)).join('\n'),
+        models: (provider.models ?? []).map((m) => ({
+          id: typeof m?.id === 'string' ? m.id : '',
+          // A stored fallback name is the same as the id; show the optional
+          // field empty so its "defaults to ID" placeholder makes sense.
+          name: typeof m?.name === 'string' && m.name !== m.id ? m.name : '',
+        })),
       }
     }
 
@@ -1288,6 +1421,17 @@ window.__ModuleLoader__.load({
       const name = String(draft?.name ?? '').trim()
       const id = String(draft?.id ?? '').trim()
       if (!name && !id) return { error: 'nameRequired' }
+      // `modelsText` remains a compatibility fallback for drafts written by
+      // older versions; the editor now owns an array of `{ id, name }` rows.
+      const rawModels = Array.isArray(draft?.models) ? draft.models : parseModelLines(draft?.modelsText)
+      const normalizedModels = normalizeModelRows(rawModels)
+      if (normalizedModels.error) {
+        return {
+          error: normalizedModels.error,
+          modelIndex: normalizedModels.index,
+          modelId: normalizedModels.id,
+        }
+      }
       // The ID is typed or derived from the name, and it is final: a collision
       // is reported, never silently renamed to `agnes-2`.
       const providerId = id || slugForProvider(name, new Set())
@@ -1298,7 +1442,7 @@ window.__ModuleLoader__.load({
         apiFormat: draft.apiFormat || SUPPORTED_FORMAT,
         apiKeyEnv: String(draft.apiKeyEnv ?? '').trim(),
         apiKeyHint: String(draft.apiKeyHint ?? '').trim(),
-        models: parseModelLines(draft.modelsText),
+        models: normalizedModels.models,
       }
       if (!provider.id) return { error: 'nameRequired' }
       // The edited row keeps its own id (the field is locked), so only a new
@@ -1358,9 +1502,165 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function ProviderForm({ draft, t, formats, busy, onCancel, onSave }) {
+    function ProviderForm({ draft, t, rpc, formats, busy, onCancel, onSave }) {
       const [value, setValue] = React.useState(draft)
-      const set = (key) => (event) => setValue((v) => ({ ...v, [key]: event.target.value }))
+      const [discovering, setDiscovering] = React.useState(false)
+      const [discoverError, setDiscoverError] = React.useState('')
+      const [candidates, setCandidates] = React.useState(null)
+      const [selectedCandidates, setSelectedCandidates] = React.useState(() => new Set())
+      const discoverAbort = React.useRef(null)
+      React.useEffect(() => () => {
+        const pending = discoverAbort.current
+        discoverAbort.current = null
+        pending?.abort()
+      }, [])
+      const locked = busy || discovering
+      const models = Array.isArray(value.models) ? value.models : []
+
+      const stopDiscovery = () => {
+        const pending = discoverAbort.current
+        discoverAbort.current = null
+        pending?.abort()
+        setDiscovering(false)
+      }
+      const resetDiscovery = () => {
+        stopDiscovery()
+        setCandidates(null)
+        setSelectedCandidates(new Set())
+        setDiscoverError('')
+      }
+      const set = (key) => (event) => {
+        const next = event.target.value
+        setValue((v) => ({ ...v, [key]: next }))
+        if (key === 'baseUrl' || key === 'apiFormat' || key === 'apiKey' || key === 'apiKeyEnv') resetDiscovery()
+      }
+      const addModel = () => setValue((v) => ({
+        ...v, models: [...(Array.isArray(v.models) ? v.models : []), { id: '', name: '' }],
+      }))
+      const removeModel = (index) => setValue((v) => ({
+        ...v, models: (v.models ?? []).filter((_row, at) => at !== index),
+      }))
+      const changeModel = (index, key) => (event) => {
+        const next = event.target.value
+        setValue((v) => ({
+          ...v,
+          models: (v.models ?? []).map((row, at) => (at === index ? { ...row, [key]: next } : row)),
+        }))
+      }
+
+      const formatCanDiscover = MODEL_LIST_FORMATS.includes(value.apiFormat)
+      const baseUrlValid = isHttpUrl(value.baseUrl)
+      const typedDraftKey = value.apiKeyMode !== 'env' && String(value.apiKey ?? '').trim().length > 0
+      const normalizedTarget = (url) => String(url ?? '').trim().replace(/\/+$/, '')
+      const savedTargetChanged = value.isNew === false && (
+        normalizedTarget(value.baseUrl) !== normalizedTarget(draft.baseUrl)
+        || value.apiFormat !== (draft.apiFormat || SUPPORTED_FORMAT)
+      )
+      const envNeedsSave = value.apiKeyMode === 'env' && (
+        value.isNew !== false
+        || String(value.apiKeyEnv ?? '').trim() !== String(draft.apiKeyEnv ?? '').trim()
+      )
+      const hasStoredCredential = value.apiKeyMode === 'env'
+        ? String(draft.apiKeyEnv ?? '').trim().length > 0
+        : String(draft.apiKeyHint ?? '').trim().length > 0
+      const needsSaveForCredential = !typedDraftKey && value.isNew === false
+        && savedTargetChanged && hasStoredCredential
+      const canFetch = formatCanDiscover && baseUrlValid && !!rpc && !envNeedsSave && !needsSaveForCredential
+      const fetchTitle = !formatCanDiscover
+        ? t('fetchUnsupported')
+        : !baseUrlValid
+          ? t('fetchNeedsBaseUrl')
+          : !rpc
+            ? t('fetchNoRpc')
+            : envNeedsSave
+              ? t('fetchEnvSaveFirst')
+              : needsSaveForCredential ? t('fetchSavedKeyHint') : undefined
+
+      const existingIds = new Set(models.map((row) => String(row?.id ?? '').trim()).filter(Boolean))
+      const addable = (candidates ?? []).filter((candidate) => !existingIds.has(candidate.id))
+      const selectedNewIds = addable
+        .filter((candidate) => selectedCandidates.has(candidate.id))
+        .map((candidate) => candidate.id)
+      const allAddableSelected = addable.length > 0
+        && addable.every((candidate) => selectedCandidates.has(candidate.id))
+
+      const toggleCandidate = (id) => setSelectedCandidates((current) => {
+        const next = new Set(current)
+        if (next.has(id)) next.delete(id)
+        else next.add(id)
+        return next
+      })
+      const toggleAllCandidates = () => {
+        setSelectedCandidates(allAddableSelected ? new Set() : new Set(addable.map((candidate) => candidate.id)))
+      }
+
+      async function fetchModels() {
+        if (!canFetch || locked) return
+        const controller = new AbortController()
+        discoverAbort.current?.abort()
+        discoverAbort.current = controller
+        let timedOut = false
+        const timeout = setTimeout(() => {
+          if (discoverAbort.current !== controller) return
+          timedOut = true
+          controller.abort()
+        }, MODEL_FETCH_TIMEOUT_MS)
+        setDiscovering(true)
+        setDiscoverError('')
+        try {
+          const result = await rpcCall(rpc, 'discoverModels', discoveryPayloadFor(value), controller.signal)
+          if (controller.signal.aborted || discoverAbort.current !== controller) return
+          const found = []
+          const seen = new Set()
+          for (const candidate of Array.isArray(result?.models) ? result.models : []) {
+            const id = String(candidate?.id ?? '').trim()
+            if (!id || seen.has(id)) continue
+            seen.add(id)
+            const name = String(candidate?.name ?? '').trim()
+            found.push({ id, name: name || id })
+          }
+          if (found.length === 0) {
+            setCandidates(null)
+            setSelectedCandidates(new Set())
+            setDiscoverError(t('fetchEmpty'))
+            return
+          }
+          const rowIds = new Set((value.models ?? []).map((row) => String(row?.id ?? '').trim()).filter(Boolean))
+          setCandidates(found)
+          setSelectedCandidates(new Set(found.filter((candidate) => !rowIds.has(candidate.id)).map((candidate) => candidate.id)))
+        } catch (error) {
+          if (discoverAbort.current !== controller) return
+          if (controller.signal.aborted && !timedOut) return
+          setCandidates(null)
+          setSelectedCandidates(new Set())
+          setDiscoverError(t('fetchFailed', {
+            reason: timedOut ? t('fetchTimeout') : (error?.message ?? String(error)),
+          }))
+        } finally {
+          clearTimeout(timeout)
+          if (discoverAbort.current === controller) {
+            discoverAbort.current = null
+            setDiscovering(false)
+          }
+        }
+      }
+
+      function adoptCandidates() {
+        if (selectedNewIds.length === 0 || locked) return
+        setValue((v) => ({
+          ...v,
+          models: mergeDiscoveredModels(v.models ?? [], candidates ?? [], selectedNewIds),
+        }))
+        setCandidates(null)
+        setSelectedCandidates(new Set())
+        setDiscoverError('')
+      }
+
+      function cancelForm() {
+        stopDiscovery()
+        onCancel()
+      }
+
       return React.createElement('div', {
         style: {
           display: 'flex', flexDirection: 'column', gap: 10, padding: 12,
@@ -1382,30 +1682,33 @@ window.__ModuleLoader__.load({
           React.createElement('label', { style: { ...css.row, gridColumn: '1 / -1' } },
             React.createElement('span', { style: css.label }, t('providerBase')),
             React.createElement('input', {
-              className: 'dsh-igl-input', value: value.baseUrl, onChange: set('baseUrl'),
+              className: 'dsh-igl-input', value: value.baseUrl, onChange: set('baseUrl'), disabled: locked,
               placeholder: 'https://…/v1', 'aria-label': t('providerBase'),
             })),
-          React.createElement('label', { style: css.row },
+          React.createElement('label', { style: { ...css.row, gridColumn: '1 / -1' } },
             React.createElement('span', { style: css.label }, t('providerFormat')),
             React.createElement('select', {
-              className: 'dsh-igl-select', value: value.apiFormat, onChange: set('apiFormat'),
-              style: { flex: 1, minWidth: 0, maxWidth: 220 }, 'aria-label': t('providerFormat'),
+              className: 'dsh-igl-select', value: value.apiFormat, onChange: set('apiFormat'), disabled: locked,
+              style: { flex: 1, minWidth: 0 }, 'aria-label': t('providerFormat'),
             }, formats.map((f) => React.createElement('option', { key: f.id, value: f.id }, `${f.id} — ${f.note}`)))),
           React.createElement('div', { style: { gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 4 } },
             React.createElement('div', { style: { ...css.row, justifyContent: 'space-between' } },
               React.createElement('label', { style: css.label }, value.apiKeyMode === 'env' ? t('providerKeyEnv') : t('providerKey')),
               React.createElement('button', {
-                type: 'button', className: 'dsh-igl-btn',
-                onClick: () => setValue((v) => ({ ...v, apiKeyMode: v.apiKeyMode === 'env' ? 'key' : 'env' })),
+                type: 'button', className: 'dsh-igl-btn', disabled: locked,
+                onClick: () => {
+                  resetDiscovery()
+                  setValue((v) => ({ ...v, apiKeyMode: v.apiKeyMode === 'env' ? 'key' : 'env' }))
+                },
               }, value.apiKeyMode === 'env' ? t('keyModeKey') : t('keyModeEnv'))),
             value.apiKeyMode === 'env'
               ? React.createElement('input', {
-                className: 'dsh-igl-input', value: value.apiKeyEnv, onChange: set('apiKeyEnv'),
+                className: 'dsh-igl-input', value: value.apiKeyEnv, onChange: set('apiKeyEnv'), disabled: locked,
                 placeholder: 'MY_IMAGE_API_KEY', 'aria-label': t('providerKeyEnv'),
               })
               : React.createElement('input', {
                 className: 'dsh-igl-input', type: 'password', autoComplete: 'off', spellCheck: false,
-                value: value.apiKey, onChange: set('apiKey'),
+                value: value.apiKey, onChange: set('apiKey'), disabled: locked,
                 placeholder: value.apiKeyHint ? t('keySaved', { hint: value.apiKeyHint }) : t('keyPlaceholder'),
                 'aria-label': t('providerKey'),
               }),
@@ -1417,19 +1720,113 @@ window.__ModuleLoader__.load({
                   ? React.createElement('span', { style: css.hint }, t('keyReplaceHint'))
                   : React.createElement('span', { style: css.hint }, t('keyHint')),
           ),
-          React.createElement('div', { style: { gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 4 } },
-            React.createElement('label', { style: css.label }, t('providerModels')),
-            React.createElement('textarea', {
-              className: 'dsh-igl-textarea', value: value.modelsText, onChange: set('modelsText'),
-              placeholder: 'gpt-image-1\ngpt-image-2  GPT Image 2', 'aria-label': t('providerModels'),
-            }),
+          React.createElement('div', { style: { gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 6 } },
+            React.createElement('div', { style: { ...css.row, justifyContent: 'space-between' } },
+              React.createElement('label', { style: css.label }, t('providerModels')),
+              React.createElement('button', {
+                type: 'button', className: 'dsh-igl-btn',
+                disabled: locked || !canFetch,
+                title: fetchTitle,
+                onClick: () => { void fetchModels() },
+              }, discovering ? t('fetchingModels') : t('fetchModels'))),
             React.createElement('span', { style: css.hint }, t('modelsHint')),
+            fetchTitle ? React.createElement('span', { style: css.hint }, fetchTitle) : null,
+            models.length > 0
+              ? React.createElement('div', { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+                models.map((row, index) => React.createElement('div', {
+                  key: index, style: { display: 'flex', alignItems: 'center', gap: 8 },
+                },
+                  React.createElement('input', {
+                    className: 'dsh-igl-input', value: row.id, disabled: locked,
+                    onChange: changeModel(index, 'id'), placeholder: t('modelIdPlaceholder'),
+                    'aria-label': `${t('modelId')} ${index + 1}`, style: { flex: 1, minWidth: 0 },
+                  }),
+                  React.createElement('input', {
+                    className: 'dsh-igl-input', value: row.name, disabled: locked,
+                    onChange: changeModel(index, 'name'), placeholder: t('modelNamePlaceholder'),
+                    'aria-label': `${t('modelName')} ${index + 1}`, style: { flex: 1, minWidth: 0 },
+                  }),
+                  React.createElement('button', {
+                    type: 'button', className: 'dsh-igl-icon', disabled: locked,
+                    onClick: () => removeModel(index), title: t('removeModel'), 'aria-label': `${t('removeModel')} ${index + 1}`,
+                  }, React.createElement(IconTrash, { size: 13 })),
+                )))
+              : null,
+            React.createElement('div', { style: { display: 'flex', justifyContent: 'flex-start' } },
+              React.createElement('button', {
+                type: 'button', className: 'dsh-igl-btn', disabled: locked, onClick: addModel,
+              }, React.createElement(IconPlus, { size: 12 }), t('addModel'))),
+            discoverError ? React.createElement('p', { style: css.error, role: 'alert' }, discoverError) : null,
+            candidates !== null
+              ? React.createElement('div', {
+                role: 'group', 'aria-label': t('availableModels'),
+                style: {
+                  display: 'flex', flexDirection: 'column', gap: 6, padding: 8,
+                  border: '1px solid var(--dsw-alias-border-l2)', borderRadius: 8,
+                  background: 'var(--dsw-alias-bg-layer-1)',
+                },
+              },
+                React.createElement('div', { style: { ...css.row, justifyContent: 'space-between' } },
+                  React.createElement('span', { style: { ...css.label, fontWeight: 600 } }, t('availableModels')),
+                  React.createElement('div', { style: { display: 'flex', gap: 6 } },
+                    React.createElement('button', {
+                      type: 'button', className: 'dsh-igl-btn',
+                      disabled: locked || addable.length === 0, onClick: toggleAllCandidates,
+                    }, t(allAddableSelected ? 'fetchDeselectAll' : 'fetchSelectAll')),
+                    React.createElement('button', {
+                      type: 'button', className: 'dsh-igl-btn',
+                      disabled: locked || selectedNewIds.length === 0, onClick: adoptCandidates,
+                    }, t('fetchAdopt')),
+                    React.createElement('button', {
+                      type: 'button', className: 'dsh-igl-icon',
+                      title: t('fetchClose'), 'aria-label': t('fetchClose'),
+                      onClick: () => {
+                        setCandidates(null)
+                        setSelectedCandidates(new Set())
+                      },
+                    }, React.createElement(IconClose, { size: 12 })))),
+                React.createElement('div', { style: { display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 220, overflowY: 'auto' } },
+                  candidates.map((candidate) => {
+                    const already = existingIds.has(candidate.id)
+                    return React.createElement('label', {
+                      key: candidate.id, className: `dsh-igl-candidate${already ? ' added' : ''}`,
+                    },
+                      React.createElement('input', {
+                        type: 'checkbox', checked: already ? true : selectedCandidates.has(candidate.id),
+                        disabled: already || locked,
+                        onChange: () => { if (!already) toggleCandidate(candidate.id) },
+                      }),
+                      React.createElement('span', {
+                        style: {
+                          fontSize: 13, minWidth: 0, flex: '0 1 auto',
+                          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                        },
+                        title: candidate.id,
+                      }, candidate.id),
+                      candidate.name && candidate.name !== candidate.id
+                        ? React.createElement('span', {
+                          style: {
+                            fontSize: 12, minWidth: 0, flex: 1, color: 'var(--dsw-alias-label-tertiary)',
+                            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                          },
+                          title: candidate.name,
+                        }, candidate.name)
+                        : null,
+                      already
+                        ? React.createElement('span', {
+                          style: { marginLeft: 'auto', flex: 'none', fontSize: 11, color: 'var(--dsw-alias-label-tertiary)' },
+                        }, t('fetchAlreadyAdded'))
+                        : null,
+                    )
+                  }))
+              )
+              : null,
           ),
         ),
         React.createElement('div', { style: { ...css.row, justifyContent: 'flex-end' } },
-          React.createElement('button', { type: 'button', className: 'dsh-igl-btn', onClick: onCancel }, t('cancel')),
+          React.createElement('button', { type: 'button', className: 'dsh-igl-btn', onClick: cancelForm }, t('cancel')),
           React.createElement('button', {
-            type: 'button', className: 'dsh-igl-primary', disabled: busy,
+            type: 'button', className: 'dsh-igl-primary', disabled: busy || discovering,
             onClick: () => onSave(value),
           }, t('save')),
         ),
@@ -1979,6 +2376,9 @@ window.__ModuleLoader__.load({
       activeChoiceFor,
       syncActiveWithProviders,
       parseModelLines,
+      normalizeModelRows,
+      discoveryPayloadFor,
+      mergeDiscoveredModels,
       slugForProvider,
       draftFromProvider,
       providerFromDraft,
@@ -1986,6 +2386,7 @@ window.__ModuleLoader__.load({
       credentialNameFor,
       looksLikeCredentialName,
       API_FORMATS,
+      MODEL_LIST_FORMATS,
       ASPECTS,
       SUPPORTED_FORMAT,
       MAX_REFS,

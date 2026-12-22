@@ -37,6 +37,7 @@ import {
   buildImg2ImgBody,
   buildOpenAiImagesBody,
   decodeDataUrl,
+  discoverOpenAiModels,
   errorDetail,
   extensionForMediaType,
   hasSizeFallback,
@@ -45,6 +46,8 @@ import {
   isGeneratedImagePath,
   isImageInDir,
   isValidImageRef,
+  MODEL_LIST_FORMATS,
+  modelsEndpoint,
   normalizeRefs,
   omitResponseFormat,
   pathForResult,
@@ -60,7 +63,7 @@ export const inject = ['tools']
 export const RPC_CHANNEL = '/image-gen-lite'
 
 // Keep in sync with package.json's version; manifest.test.js enforces it.
-const USER_AGENT = 'dsh-image-lite/0.3.0'
+const USER_AGENT = 'dsh-image-lite/0.3.1'
 const SUPPORTED_FORMAT = 'openai-images'
 
 /**
@@ -152,6 +155,12 @@ export function aspectFromConfig(config) {
 export function outputDirFromConfig(config) {
   const raw = unwrapVolatile(config?.outputDir)
   return typeof raw === 'string' ? raw.trim() : ''
+}
+
+/** The saved provider rows, read live so a hot edit is visible to discovery. */
+export function providersFromConfig(config) {
+  const raw = unwrapVolatile(config?.providers)
+  return Array.isArray(raw) ? raw.filter((provider) => provider !== null && typeof provider === 'object') : []
 }
 
 function abortedError(signal, fallback) {
@@ -631,7 +640,7 @@ function failure(error) {
  * re-implemented the envelope; that copy drifted from the platform (no
  * cancellation, no body cap) and has been removed.
  */
-function registerRpc(ctx, readActive, readAspect, readOutputDir) {
+function registerRpc(ctx, readActive, readAspect, readOutputDir, readProviders) {
   ctx.inject(['connection', 'webServer'], (scoped) => {
     const connection = scoped.get('connection')
     if (connection === undefined) return
@@ -702,6 +711,49 @@ function registerRpc(ctx, readActive, readAspect, readOutputDir) {
           })))
           return ok({ refs: stored.map(plainRef) })
         }
+        if (endpoint === 'discoverModels') {
+          if (typeof payload.baseUrl !== 'string' || payload.baseUrl.trim().length === 0) {
+            throw new BadRequest('payload.baseUrl must be an http(s) URL')
+          }
+          const apiFormat = typeof payload.apiFormat === 'string' && payload.apiFormat
+            ? payload.apiFormat
+            : SUPPORTED_FORMAT
+          if (!MODEL_LIST_FORMATS.includes(apiFormat)) {
+            throw new BadRequest('model discovery is only available for OpenAI-compatible API formats')
+          }
+          let url
+          try {
+            url = modelsEndpoint(payload.baseUrl)
+          } catch (error) {
+            throw new BadRequest(error instanceof Error ? error.message : String(error))
+          }
+          let apiKey
+          if (typeof payload.apiKey === 'string' && payload.apiKey.trim().length > 0) {
+            apiKey = payload.apiKey.trim()
+          } else if (typeof payload.providerId === 'string' && payload.providerId.trim().length > 0) {
+            // A stored credential may only be resolved for the saved provider
+            // it belongs to, and only while the probe targets that same saved
+            // origin/format. Never let an RPC caller name an arbitrary env var
+            // or replay a saved image key to another host.
+            const providerId = payload.providerId.trim()
+            const providers = typeof readProviders === 'function' ? readProviders() : []
+            const provider = Array.isArray(providers)
+              ? providers.find((entry) => entry !== null && typeof entry === 'object' && entry.id === providerId)
+              : undefined
+            if (!provider) throw new BadRequest('payload.providerId does not name a saved provider')
+            const savedFormat = typeof provider.apiFormat === 'string' && provider.apiFormat
+              ? provider.apiFormat
+              : SUPPORTED_FORMAT
+            if (typeof provider.apiKeyEnv === 'string' && provider.apiKeyEnv.trim().length > 0) {
+              if (savedFormat !== apiFormat || trimSlash(provider.baseUrl) !== trimSlash(payload.baseUrl)) {
+                throw new BadRequest('save the provider changes before fetching with its stored credential')
+              }
+              apiKey = await resolveApiKey(ctx, provider.apiKeyEnv.trim(), signal)
+            }
+          }
+          const models = await discoverOpenAiModels({ url, apiKey, signal, userAgent: USER_AGENT })
+          return ok({ models })
+        }
         if (endpoint === 'image') {
           if (!isValidImageRef(payload)) {
             throw new BadRequest('payload must be a complete DSH image reference')
@@ -759,6 +811,7 @@ export function apply(ctx, config) {
   const readActive = () => activeFromConfig(config)
   const readAspect = () => aspectFromConfig(config)
   const readOutputDir = () => outputDirFromConfig(config)
+  const readProviders = () => providersFromConfig(config)
 
   ctx.inject(['systemPrompt'], (promptCtx) => {
     promptCtx.systemPrompt.section({
@@ -769,5 +822,5 @@ export function apply(ctx, config) {
   })
 
   ctx.tools.register(createLiteTool(ctx, readActive, readAspect, readOutputDir))
-  registerRpc(ctx, readActive, readAspect, readOutputDir)
+  registerRpc(ctx, readActive, readAspect, readOutputDir, readProviders)
 }
