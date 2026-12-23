@@ -1,6 +1,6 @@
 {
   "name": "dsh-image-lite",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "DSH 生图插件支持双模式生图：直接对话大模型，通过 image_generate_lite 工具生图；或在侧边栏「生图工作台」处理生图任务。",
   "keywords": [
     "deepseek",
@@ -30,6 +30,10 @@
     "client.js",
     "cordis.patch.yml",
     "README.md",
+    "docs/DETAIL.md",
+    "docs/DETAIL.zh.md",
+    "docs/preview.svg",
+    "docs/preview.zh.svg",
     "docs/how-it-works.svg",
     "docs/how-it-works.en.svg",
     "assets/icon.svg",
@@ -74,5 +78,10 @@
     "@deepseek-ai/dsh-system-prompt": ">=0.2.1-rc.1",
     "@deepseek-ai/dsh-tools": ">=0.2.1-rc.1",
     "@deepseek-ai/schemastery": "^3.18.1"
+  },
+  "devDependencies": {
+    "jsdom": "31.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }

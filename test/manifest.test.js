@@ -9,7 +9,7 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const root = new URL('../', import.meta.url)
@@ -46,6 +46,67 @@ test('locales: meta.title and meta.description in every shipped language', () =>
     assert.equal(typeof meta.description, 'string', `${language}: meta.description`)
     assert.ok(meta.description.trim().length > 0, `${language}: meta.description is not empty`)
   }
+})
+
+test('English plugin metadata contains no untranslated Chinese copy', () => {
+  const { meta } = JSON.parse(read('locale/en.json'))
+  for (const field of ['title', 'description']) {
+    assert.doesNotMatch(
+      meta[field],
+      /[\u3400-\u9fff\uf900-\ufaff]/,
+      `en: meta.${field} must not leak Chinese text`,
+    )
+  }
+})
+
+test('details: every shipped locale points to its own single-image document', () => {
+  const expected = {
+    en: { detail: 'docs/DETAIL.md', image: 'preview.svg' },
+    zh: { detail: 'docs/DETAIL.zh.md', image: 'preview.zh.svg' },
+  }
+  const altTexts = new Set()
+
+  for (const [language, want] of Object.entries(expected)) {
+    const { meta } = JSON.parse(read(`locale/${language}.json`))
+    assert.equal(meta.detail, want.detail, `${language}: meta.detail`)
+    assert.ok(manifest.files.includes(meta.detail), `${language}: detail document is packaged`)
+
+    // Plugin Manager renders meta.detail instead of README. Each localized
+    // document is exactly one image line, so the page stays a feature card
+    // rather than falling back to a wall of installation instructions.
+    const lines = read(meta.detail).trim().split(/\r?\n/)
+    assert.equal(lines.length, 1, `${language}: detail document contains only the image`)
+    const match = lines[0].match(/^!\[([^\]]+)\]\(([^)]+)\)$/)
+    assert.ok(match, `${language}: detail document is a Markdown image`)
+    assert.ok(match[1].trim().length > 0, `${language}: image has localized alternative text`)
+    assert.equal(match[2], want.image, `${language}: localized image filename`)
+    assert.ok(manifest.files.includes(`docs/${want.image}`), `${language}: preview image is packaged`)
+    altTexts.add(match[1])
+  }
+
+  assert.equal(altTexts.size, 2, 'locale variants should not reuse the same alternative text')
+})
+
+test('detail images: self-contained 640x300 SVG cards for Chinese and English', () => {
+  const images = ['docs/preview.svg', 'docs/preview.zh.svg']
+  for (const relative of images) {
+    assert.ok(existsSync(path(relative)), `${relative} exists`)
+    const svg = read(relative)
+    const opening = svg.match(/<svg\b[^>]*>/)?.[0]
+    assert.ok(opening, `${relative}: has an svg root`)
+    for (const dimension of ['width="640"', 'height="300"', 'viewBox="0 0 640 300"']) {
+      assert.ok(opening.includes(dimension), `${relative}: ${dimension}`)
+    }
+    // dsh-doc plugin-details.md: portable feature art contains only its own
+    // vector geometry; lettering is outlined so missing fonts cannot change it.
+    for (const forbidden of ['<script', '<style', '<image', '<text', 'foreignObject']) {
+      assert.ok(!svg.includes(forbidden), `${relative}: must stay self-contained (${forbidden})`)
+    }
+    assert.doesNotMatch(svg, /\son[a-z]+\s*=/i, `${relative}: no event handlers`)
+    assert.doesNotMatch(svg, /(?:href|src)=["'](?:https?:|data:|\/\/)/i, `${relative}: no external resources`)
+    assert.ok(Buffer.byteLength(svg) <= 1024 * 1024, `${relative}: within the 1 MiB target`)
+  }
+  assert.notEqual(read(images[0]), read(images[1]), 'English and Chinese artwork are localized variants')
 })
 
 test('user agent: the version sent upstream tracks the package version', () => {

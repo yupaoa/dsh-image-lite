@@ -403,18 +403,27 @@ window.__ModuleLoader__.load({
 
     function ensurePanelCss() {
       if (typeof document === 'undefined') return
-      if (document.querySelector('style[data-plugin-css="dsh-image-lite-panel"]')) return
-      const tag = document.createElement('style')
-      tag.dataset.plugin = 'dsh-image-lite'
-      tag.dataset.pluginCss = 'dsh-image-lite-panel'
+      let tag = document.querySelector('style[data-plugin-css="dsh-image-lite-panel"]')
+      if (!tag) {
+        tag = document.createElement('style')
+        tag.dataset.plugin = 'dsh-image-lite'
+        tag.dataset.pluginCss = 'dsh-image-lite-panel'
+        document.head.appendChild(tag)
+      }
       tag.textContent = [
-        '.dsh-igl-select{box-sizing:border-box;height:36px;padding:0 12px;font:inherit;font-size:14px;line-height:22px;border:1px solid var(--dsw-alias-border-l2);border-radius:18px;background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-primary);cursor:pointer}',
-        '.dsh-igl-select:disabled{opacity:.5;cursor:default}',
+        '.dsh-igl-select{--dsh-igl-surface:var(--dsw-static-neutral-bluish-00,#ffffff);box-sizing:border-box;appearance:none;-webkit-appearance:none;height:36px;padding:0 34px 0 12px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.35));border-radius:10px;background-color:var(--dsh-igl-surface);background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%278%27 height=%275%27%3E%3Cpath d=%27M1 1l3 3 3-3%27 fill=%27none%27 stroke=%27%238a92a0%27 stroke-width=%271.4%27 stroke-linecap=%27round%27/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;color:var(--dsw-alias-label-primary,#f2f3f5);font:inherit;font-size:13px;line-height:20px;cursor:pointer;outline:none;transition:border-color .14s ease}',
+        '.dsh-igl-select:hover:not(:disabled){border-color:var(--dsw-alias-border-l3,var(--dsw-alias-border-l2,rgba(128,128,128,.5)))}',
+        '.dsh-igl-select:focus-visible{outline:2px solid var(--dsw-alias-state-focus-border,#5b9dff);outline-offset:2px}',
+        '.dsh-igl-select:disabled{opacity:.45;cursor:default}',
+        '.dsh-igl-select option{background-color:var(--dsh-igl-surface);color:var(--dsw-alias-label-primary,#f2f3f5)}',
+        'body[data-ds-dark-theme] .dsh-igl-select{--dsh-igl-surface:var(--dsw-static-neutral-bluish-875,#1e1f26)}',
+        '@media (prefers-reduced-motion:reduce){.dsh-igl-select{transition:none}}',
         '.dsh-igl-input{box-sizing:border-box;height:32px;width:100%;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:0 10px;font:inherit;font-size:14px;line-height:22px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}',
         '.dsh-igl-input:focus{outline:none;border-color:var(--dsw-alias-interactive-bg-selected,var(--dsw-alias-border-l3))}',
         '.dsh-igl-btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:28px;padding:0 10px;border-radius:14px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}',
         '.dsh-igl-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
         '.dsh-igl-btn:disabled{opacity:.5;cursor:default}',
+        '.dsh-igl-browse{box-sizing:border-box;height:32px;padding:0 12px;border-radius:16px;gap:6px}',
         '.dsh-igl-primary{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 14px;border-radius:16px;border:none;background:var(--dsw-alias-button-primary-fill,#3b82f6);color:var(--dsw-alias-label-primary-foreground,#fff);font:inherit;font-size:13px;cursor:pointer}',
         '.dsh-igl-primary:hover:not(:disabled){filter:brightness(1.08)}',
         '.dsh-igl-primary:disabled{opacity:.5;cursor:default}',
@@ -434,7 +443,6 @@ window.__ModuleLoader__.load({
         '.dsh-igl-candidate input{flex:none;margin:0;accent-color:var(--dsw-alias-button-primary-fill,#3b82f6)}',
         '.dsh-igl-candidate.added{cursor:default;opacity:.6}',
       ].join('')
-      document.head.appendChild(tag)
     }
 
     // ------------------------------------------------------------ storage + share
@@ -1252,11 +1260,6 @@ window.__ModuleLoader__.load({
       )
     }
 
-    /**
-     * Text field for the image folder. The two buttons only show while the
-     * field is being edited (it was just clicked), so the card stays quiet.
-     * An empty value means the default directory.
-     */
     /** One boolean row: a pill switch plus its label and hint. */
     function ToggleRow({ label, hint, checked, disabled, onChange }) {
       const onColor = 'var(--dsw-alias-state-focus-border, #4c8dff)'
@@ -1300,21 +1303,66 @@ window.__ModuleLoader__.load({
       throw new Error('image_generate_lite: this runtime exposes no directory picker')
     }
 
+    function FolderExplorerIcon() {
+      return React.createElement('svg', {
+        width: 16,
+        height: 16,
+        viewBox: '0 0 16 16',
+        'aria-hidden': true,
+        focusable: 'false',
+        style: { display: 'block', flex: 'none' },
+      },
+        React.createElement('path', {
+          d: 'M1.5 4.5C1.5 3.67 2.17 3 3 3h3.1l1.5 1.6H13c.83 0 1.5.67 1.5 1.5V10h-13z',
+          fill: '#E6A11D',
+        }),
+        React.createElement('path', {
+          d: 'M1.5 6.2C1.5 5.4 2.14 4.8 2.95 4.8h10.1c.81 0 1.45.6 1.45 1.4v5.5c0 .83-.67 1.5-1.5 1.5H3c-.83 0-1.5-.67-1.5-1.5z',
+          fill: '#FFD45A',
+        }),
+        React.createElement('rect', {
+          x: 7.1,
+          y: 8.3,
+          width: 7,
+          height: 4.2,
+          rx: 1.6,
+          fill: '#2E7BE6',
+        }),
+        React.createElement('path', {
+          d: 'M8.6 9.65h3.7',
+          fill: 'none',
+          stroke: '#8BC1FF',
+          strokeWidth: 0.9,
+          strokeLinecap: 'round',
+        }),
+      )
+    }
+
+    /**
+     * Text field for the image folder. Its actions (open folder, cancel, save)
+     * only show while the field is being edited, so the card stays quiet.
+     * An empty value means the default directory.
+     */
     function OutputDirField({ t, value, disabled, onCommit, onError, ctx }) {
 
       const [text, setText] = React.useState(value)
       const [editing, setEditing] = React.useState(false)
       const inputRef = React.useRef(null)
+      const ignoreBlur = React.useRef(false)
       React.useEffect(() => { setText(value) }, [value])
+      // Internal blurs (save, cancel, a completed picker) must not re-enter
+      // onBlur and cancel the value that was just chosen.
+      const blurInput = () => { ignoreBlur.current = true; inputRef.current?.blur(); ignoreBlur.current = false }
       // Drop the focus too, so clicking the field again re-opens the buttons.
-      const cancel = () => { setText(value); setEditing(false); inputRef.current?.blur() }
+      const cancel = () => { setText(value); setEditing(false); blurInput() }
       const save = () => {
         const trimmed = String(text ?? '').trim()
         setText(trimmed)
         setEditing(false)
-        inputRef.current?.blur()
+        blurInput()
         if (trimmed !== value) onCommit(trimmed)
       }
+      const leave = (event) => { if (ignoreBlur.current) return; if (!event.currentTarget.contains(event.relatedTarget)) cancel() }
       // Keep the focus (and thus the buttons) alive while a button is pressed.
       const hold = (event) => event.preventDefault()
       const browse = async () => {
@@ -1325,13 +1373,41 @@ window.__ModuleLoader__.load({
           const next = picked.trim()
           setText(next)
           setEditing(false)
-          inputRef.current?.blur()
+          blurInput()
           if (next !== value) onCommit(next)
         } catch (error) {
           onError?.(t('pickFailed') + ': ' + (error?.message ?? String(error)))
         }
       }
-      return React.createElement('div', { style: { ...css.row, alignItems: 'flex-start' } },
+      const actions = editing
+        ? [
+          React.createElement('button', {
+            key: 'browse',
+            type: 'button',
+            className: 'dsh-igl-btn dsh-igl-browse',
+            style: { whiteSpace: 'nowrap' },
+            disabled,
+            title: t('browse'),
+            'aria-label': t('browse'),
+            onMouseDown: hold,
+            onClick: () => { void browse() },
+          }, React.createElement(FolderExplorerIcon), t('browse')),
+          React.createElement('button', {
+            key: 'cancel',
+            type: 'button', className: 'dsh-igl-btn', style: { ...css.danger, height: 32, borderRadius: 16 }, disabled,
+            onMouseDown: hold, onClick: cancel,
+          }, t('cancel')),
+          React.createElement('button', {
+            key: 'save',
+            type: 'button', className: 'dsh-igl-primary', disabled,
+            onMouseDown: hold, onClick: save,
+          }, t('save')),
+        ]
+        : []
+      return React.createElement('div', {
+        style: { ...css.row, alignItems: 'flex-start' },
+        onBlur: leave,
+      },
         React.createElement('input', {
           ref: inputRef,
           className: 'dsh-igl-input',
@@ -1348,28 +1424,7 @@ window.__ModuleLoader__.load({
             else if (event.key === 'Escape') { event.preventDefault(); cancel() }
           },
         }),
-        React.createElement('button', {
-          type: 'button',
-          className: 'dsh-igl-btn',
-          style: { whiteSpace: 'nowrap' },
-          disabled,
-          title: t('browse'),
-          'aria-label': t('browse'),
-          onMouseDown: hold,
-          onClick: () => { void browse() },
-        }, t('browse')),
-        editing
-          ? React.createElement('button', {
-            type: 'button', className: 'dsh-igl-btn', style: css.danger, disabled,
-            onMouseDown: hold, onClick: cancel,
-          }, t('cancel'))
-          : null,
-        editing
-          ? React.createElement('button', {
-            type: 'button', className: 'dsh-igl-primary', disabled,
-            onMouseDown: hold, onClick: save,
-          }, t('save'))
-          : null,
+        ...actions,
       )
     }
 
@@ -1685,7 +1740,7 @@ window.__ModuleLoader__.load({
               className: 'dsh-igl-input', value: value.baseUrl, onChange: set('baseUrl'), disabled: locked,
               placeholder: 'https://…/v1', 'aria-label': t('providerBase'),
             })),
-          React.createElement('label', { style: { ...css.row, gridColumn: '1 / -1' } },
+          React.createElement('div', { style: { ...css.row, gridColumn: '1 / -1' } },
             React.createElement('span', { style: css.label }, t('providerFormat')),
             React.createElement('select', {
               className: 'dsh-igl-select', value: value.apiFormat, onChange: set('apiFormat'), disabled: locked,
@@ -2067,7 +2122,7 @@ window.__ModuleLoader__.load({
               'aria-label': t('model'),
               onChange: (event) => pickModel(event.target.value),
             },
-              React.createElement('option', { value: '', disabled: true }, t('modelPlaceholder')),
+              options.length > 0 ? React.createElement('option', { value: '', disabled: true }, t('modelPlaceholder')) : null,
               options.map((o) => React.createElement('option', { key: o.value, value: o.value }, o.label))),
           !hasActive ? React.createElement('p', { style: css.hint }, t('noActive')) : null,
           hasActive && keyStates[active?.apiKeyEnv] === false ? React.createElement('p', { style: css.error }, t('keyUnset')) : null,
@@ -2366,8 +2421,10 @@ window.__ModuleLoader__.load({
 
     exports.apply = apply
     exports.inject = inject
-    // Pure helpers exposed for the Node-side wiring tests.
+    // Pure helpers and the folder field exposed for Node-side tests.
     exports.lib = {
+      OutputDirField,
+      ensurePanelCss,
       emptyActiveValue,
       activeLooksComplete,
       providerOptions,

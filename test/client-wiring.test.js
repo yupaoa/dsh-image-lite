@@ -467,10 +467,10 @@ test('the image folder field saves on its own buttons, empty meaning default', (
   const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
   assert.match(source, /path: \['outputDir'\], value/)
   assert.match(source, /onFocus: \(\) => setEditing\(true\)/)
-  assert.match(source, /const cancel = \(\) => \{ setText\(value\); setEditing\(false\); inputRef\.current\?\.blur\(\) \}/)
+  assert.match(source, /const cancel = \(\) => \{ setText\(value\); setEditing\(false\); blurInput\(\) \}/)
   assert.match(source, /ref: inputRef,/)
   assert.match(source, /if \(trimmed !== value\) onCommit\(trimmed\)/)
-  assert.match(source, /style: css\.danger/)
+  assert.match(source, /style: \{ \.\.\.css\.danger, height: 32, borderRadius: 16 \}/)
   assert.match(source, /onMouseDown: hold/)
   assert.match(source, /'aria-label': t\('storage'\)/)
   // the reset affordance is gone, and the hint no longer promises it

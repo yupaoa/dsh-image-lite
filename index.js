@@ -63,7 +63,7 @@ export const inject = ['tools']
 export const RPC_CHANNEL = '/image-gen-lite'
 
 // Keep in sync with package.json's version; manifest.test.js enforces it.
-const USER_AGENT = 'dsh-image-lite/0.3.1'
+const USER_AGENT = 'dsh-image-lite/0.4.0'
 const SUPPORTED_FORMAT = 'openai-images'
 
 /**

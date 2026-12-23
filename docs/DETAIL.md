@@ -1,0 +1,1 @@
+![How to use dsh-image-lite: chat mode draws and refines through conversation; studio mode opens from the star button in the header to pick a model, aspect ratio and references, then describe and generate](preview.svg)
