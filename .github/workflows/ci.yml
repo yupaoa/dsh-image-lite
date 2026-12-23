@@ -20,11 +20,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # The plugin has no build step and no runtime dependencies, so the tests run
-      # straight from the checkout — nothing to install.
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ matrix.node }}
+
+      # The plugin has no build step or runtime dependencies to install. Its DOM
+      # tests use test-only devDependencies, so restore those from the lockfile.
+      - name: Install test dependencies
+        run: npm ci
 
       - name: Unit tests
         run: node --test test/*.test.js

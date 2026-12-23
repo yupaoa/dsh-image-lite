@@ -24,6 +24,10 @@ jobs:
         with:
           node-version: '24'
 
+      # The DOM tests need the test-only devDependencies from the lockfile.
+      - name: Install test dependencies
+        run: npm ci
+
       - name: Unit tests
         run: node --test test/*.test.js
 
