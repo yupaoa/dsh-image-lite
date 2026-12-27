@@ -12,10 +12,11 @@ DSH 生图插件支持**双模式生图**：
 两种模式共用同一份模型库与快速配置（插件入口 `image-gen-lite`，volatile 热生效），
 自包含、无外部依赖，密钥经 DSH 核心凭据服务解析。
 
-> **环境要求**：DSH `>= 0.2.2-rc.5`，Node.js `^22.19.0 || >= 24.0.0`（随宿主）。
-> 低于该版本的 DSH 不保证可用：本插件依赖的 `configForms`、右栏标签注册等接口在 0.2.1 系列才稳定。
-> 已验证版本：DSH `0.2.2-rc.5` 与 `0.3.0-rc.1` —— 0.3 上实测通过工具注册、系统提示段注入、
-> 右栏 tab 落位、`/image-gen-lite/*` RPC 路由（未登录 401、未知通道 405）与插件配置投影。
+> **环境要求**：DSH `>=0.4.0-rc.1 <0.5.0-0`，Node.js `^22.19.0 || >= 24.0.0`（随宿主）。
+> 支持范围是上述 DSH 区间；0.3 及更早版本不再支持，0.5 的预发布版也不在此版本范围内。
+> 在 `0.4.0-rc.1` 上已核对宿主/客户端加载、配置 schema 投影，以及实装 Cordis 4.3 下公开 RPC
+> 注册的隔离挂载与卸载；可选图片引用元数据、焦点样式与清理行为有自动化回归。
+> rc.1 上尚未实跑收费生图或完成整页 GUI 视觉验收，这两个环节需按你的供应商与配置另行验证。
 
 ## 两种生图模式
 
@@ -95,7 +96,7 @@ DSH 生图插件支持**双模式生图**：
 
 ## 安装
 
-需要 DSH `>= 0.2.2-rc.5`（Node.js `^22.19.0 || >= 24.0.0`，随宿主提供）。
+需要 DSH `>=0.4.0-rc.1 <0.5.0-0`（Node.js `^22.19.0 || >= 24.0.0`，随宿主提供）。
 
 ### 方式一：从 npm 安装（推荐）
 
@@ -129,9 +130,10 @@ dsh plugin --profile desktop add link:D:\path\to\dsh-image-lite
 ```bash
 npm test                          # 等价于 node --test test/*.test.js
 node test/wire.test.js            # 纯函数单测（比例映射/回退、wire 体、refs 校验）
-node test/host-rpc.test.js        # 宿主 RPC 接线（register(scoped, …) + 桥接中止信号）
+node test/host-rpc.test.js        # 宿主 RPC 接线（公开 rpc.handle + 桥接中止信号）
 node test/client-wiring.test.js   # client 接线 + 模型库纯函数
 node test/manifest.test.js        # 清单/图标/本地化/UA 版本一致性
+node test/compat-rc1.test.js      # rc.1 图片引用元数据透传 + 工具输入/输出 schema
 ```
 
 测试不需要任何外部服务或密钥；`index.js` / `client.js` / `wire.js` 三个入口的分工见源码顶部注释。
@@ -155,12 +157,13 @@ Both modes share one model library and one set of defaults (plugin entry
 `image-gen-lite`, volatile / hot-reloaded). The plugin is self-contained with no
 runtime dependencies, and API keys are resolved through DSH's credential service.
 
-> **Requirements**: DSH `>= 0.2.2-rc.5`, Node.js `^22.19.0 || >= 24.0.0` (provided by the host).
-> Older DSH builds are not supported: the `configForms` and right-sidebar tab APIs this plugin
-> relies on only settled in the 0.2.1 series.
-> Verified on DSH `0.2.2-rc.5` and `0.3.0-rc.1`: on 0.3 the tool registration, the system-prompt
-> section, the sidebar tab seat, the `/image-gen-lite/*` RPC route (401 unauthenticated,
-> 405 unknown channel) and the config projection were all exercised.
+> **Requirements**: DSH `>=0.4.0-rc.1 <0.5.0-0`, Node.js `^22.19.0 || >= 24.0.0` (provided by the host).
+> Only that DSH range is supported: 0.3 and earlier are no longer supported, and 0.5 prereleases
+> fall outside this release's range.
+> On `0.4.0-rc.1`, host/client activation, the config schema projection, and public RPC mount and
+> disposal under the installed Cordis 4.3 were checked in isolation. Automated regressions cover
+> optional image-reference metadata, focus styling and cleanup. Paid generation and full-page GUI
+> visual acceptance were not run on rc.1; check those against your provider and configuration.
 
 ### The two modes
 
@@ -251,7 +254,7 @@ and talks only to the domain you configured.**
 
 ### Install
 
-Requires DSH `>= 0.2.2-rc.5` (Node.js `^22.19.0 || >= 24.0.0`, supplied by the host).
+Requires DSH `>=0.4.0-rc.1 <0.5.0-0` (Node.js `^22.19.0 || >= 24.0.0`, supplied by the host).
 
 **Option 1 — from npm (recommended):**
 
@@ -295,9 +298,10 @@ credential service and the config only keeps the env-var name and a mask such as
 ```bash
 npm test                          # same as node --test test/*.test.js
 node test/wire.test.js            # pure helpers (aspect fallback, wire bodies, ref validation)
-node test/host-rpc.test.js        # host RPC wiring (register(scoped, …) + bridged abort signal)
+node test/host-rpc.test.js        # host RPC wiring (public rpc.handle + bridged abort signal)
 node test/client-wiring.test.js   # client wiring + model-library helpers
 node test/manifest.test.js        # manifest, icon, locales, user-agent version
+node test/compat-rc1.test.js      # rc.1 image-reference passthrough + tool input/output schemas
 ```
 
 The tests need no network, keys or external services. The roles of `index.js`,

@@ -87,14 +87,14 @@ test('details: every shipped locale points to its own single-image document', ()
   assert.equal(altTexts.size, 2, 'locale variants should not reuse the same alternative text')
 })
 
-test('detail images: self-contained 640x300 SVG cards for Chinese and English', () => {
+test('detail images: self-contained 640x360 SVG cards for Chinese and English', () => {
   const images = ['docs/preview.svg', 'docs/preview.zh.svg']
   for (const relative of images) {
     assert.ok(existsSync(path(relative)), `${relative} exists`)
     const svg = read(relative)
     const opening = svg.match(/<svg\b[^>]*>/)?.[0]
     assert.ok(opening, `${relative}: has an svg root`)
-    for (const dimension of ['width="640"', 'height="300"', 'viewBox="0 0 640 300"']) {
+    for (const dimension of ['width="640"', 'height="360"', 'viewBox="0 0 640 360"']) {
       assert.ok(opening.includes(dimension), `${relative}: ${dimension}`)
     }
     // dsh-doc plugin-details.md: portable feature art contains only its own
@@ -115,4 +115,22 @@ test('user agent: the version sent upstream tracks the package version', () => {
   const match = read('index.js').match(/const USER_AGENT = 'dsh-image-lite\/([^']+)'/)
   assert.ok(match, 'index.js declares USER_AGENT')
   assert.equal(match[1], manifest.version, 'USER_AGENT must match package.json version')
+})
+
+test('support window targets the DSH 0.4 rc line and tests run on the same dependencies', () => {
+  assert.equal(manifest.engines.dsh, '>=0.4.0-rc.1 <0.5.0-0')
+  const dshPeers = [
+    '@deepseek-ai/dsh-attachment',
+    '@deepseek-ai/dsh-credentials',
+    '@deepseek-ai/dsh-system-prompt',
+    '@deepseek-ai/dsh-tools',
+  ]
+  for (const name of dshPeers) {
+    assert.equal(manifest.peerDependencies[name], '>=0.4.0-rc.1', `${name}: peer floor follows the 0.4 rc line`)
+    assert.equal(manifest.devDependencies[name], '^0.4.0-rc.1', `${name}: tests use the rc.1 host generation`)
+  }
+  assert.equal(manifest.peerDependencies['@deepseek-ai/cordis'], '^4.0.0')
+  assert.equal(manifest.devDependencies['@deepseek-ai/cordis'], '^4.3.0')
+  assert.equal(manifest.peerDependencies['@deepseek-ai/schemastery'], '^3.18.1')
+  assert.equal(manifest.devDependencies['@deepseek-ai/schemastery'], '^3.21.0')
 })

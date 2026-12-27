@@ -1,13 +1,8 @@
 /**
  * Host-half RPC wiring.
  *
- * The panel channel is mounted through Connection's generic registry using
- * `connection.register(owner, channel, handler)`, with this plugin's inject
- * scope passed as the owner. Connection's `rpc.handle` sugar cannot be used:
- * it takes the owner from Connection's own context, where `owner.webServer`
- * throws "cannot get property webServer without inject" and the route never
- * mounts (reproduced against cordis 4.1.0 — this is what produced HTTP 405 in
- * the panel). The handler must also forward the bridge's abort signal.
+ * The panel channel uses Connection's public `rpc.handle` registry on the
+ * supported rc.1 host. The handler must forward the bridge's abort signal.
  *
  * index.js imports peer packages this repo does not vendor, so the test pulls
  * the `registerRpc` definition out of the source and evaluates it with only
@@ -67,28 +62,20 @@ function loadRegisterRpc(overrides = {}) {
   )
 }
 
-/**
- * A Context/scope pair that records what the channel registry was told. The
- * `rpc` getter throws on purpose: reaching for it is the bug this test exists
- * to prevent, so a regression fails loudly instead of returning 405 in the
- * panel.
- */
-function makeHost(connection) {
+/** A Context/scope pair that records the channel registered on Connection. */
+function makeHost() {
   const mounted = []
-  const warns = []
   const injected = []
-  const registry = connection ?? {
-    register(owner, channel, handler) {
-      mounted.push({ owner, channel, handler })
-      return () => {}
-    },
-    get rpc() {
-      throw new Error('connection.rpc.handle must not be used: it binds the channel to Connection\'s own context')
+  const connection = {
+    rpc: {
+      handle(channel, handler) {
+        mounted.push({ channel, handler })
+        return () => {}
+      },
     },
   }
   const scoped = {
-    get: (name) => (name === 'connection' ? registry : undefined),
-    logger: { warn: (message) => warns.push(message) },
+    get: (name) => (name === 'connection' ? connection : undefined),
   }
   const ctx = {
     inject(dependencies, factory) {
@@ -97,11 +84,11 @@ function makeHost(connection) {
     },
     get: () => undefined,
   }
-  return { ctx, scoped, mounted, warns, injected }
+  return { ctx, mounted, injected }
 }
 
-function mount(overrides = {}, connection) {
-  const host = makeHost(connection)
+function mount(overrides = {}) {
+  const host = makeHost()
   const registerRpc = loadRegisterRpc(overrides)
   registerRpc(
     host.ctx,
@@ -116,22 +103,23 @@ function mount(overrides = {}, connection) {
   return host
 }
 
-test('the channel is mounted through connection.register with our own scope as owner', () => {
-  const { mounted, scoped } = mount()
+test('the channel is mounted through public rpc.handle with the host inject scope', () => {
+  const { mounted, injected } = mount()
   assert.equal(mounted.length, 1)
   assert.equal(mounted[0].channel, CHANNEL)
-  assert.equal(mounted[0].owner, scoped, 'the owner must be the inject scope that can read webServer')
   assert.equal(typeof mounted[0].handler, 'function')
+  assert.deepEqual(injected, [['connection', 'webServer']])
 })
 
-test('the source keeps no hand-rolled transport and no rpc.handle sugar', () => {
+test('the source keeps no private registry, hand-rolled transport, or legacy fallback', () => {
   assert.doesNotMatch(hostSource, /serveRpc/)
   assert.doesNotMatch(hostSource, /webServer\.register/)
   assert.doesNotMatch(hostSource, /requestRejection/)
-  assert.doesNotMatch(hostSource, /connection\.rpc\.handle\(/)
-  assert.match(hostSource, /connection\.register\(scoped, RPC_CHANNEL, handleRpc\)/)
-  // The registry mounts through the owner's webServer, so it must stay
-  // resolvable in this scope.
+  assert.doesNotMatch(hostSource, /connection\.register\(/)
+  assert.doesNotMatch(hostSource, /no connection\.register fallback/)
+  assert.match(hostSource, /connection\.rpc\.handle\(RPC_CHANNEL, handleRpc\)/)
+  // The public registry mounts through the consumer's inject scope, so
+  // webServer must remain resolvable here.
   assert.match(hostSource, /ctx\.inject\(\['connection', 'webServer'\]/)
 })
 
@@ -168,14 +156,6 @@ test('payload and model rejections come back as bad-request results', async () =
   const unknown = await mounted[0].handler('nope', {})
   assert.equal(unknown.ok, false)
   assert.match(unknown.error.message, /unknown \/image-gen-lite endpoint/)
-})
-
-test('a host without the channel registry warns instead of throwing', () => {
-  const { mounted, warns, injected } = mount({}, {})
-  assert.equal(mounted.length, 0)
-  assert.equal(injected.length, 1)
-  assert.equal(warns.length, 1)
-  assert.match(warns[0], /no connection\.register/)
 })
 
 test('discoverModels resolves a saved provider credential and returns candidate models', async () => {

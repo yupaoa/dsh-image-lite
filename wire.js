@@ -27,6 +27,24 @@ export const DEFAULT_ASPECT = '1:1'
 /** Accepted media types for reference images (the DSH image set). */
 export const IMAGE_MEDIA_TYPES = Object.freeze(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
 
+/**
+ * Copy an image reference's core fields plus the optional metadata that DSH
+ * rc.1 round-trips to attachments and tools. Clone the two dimension objects
+ * so callers never mutate the caller's reference through a returned value.
+ */
+export function imageRefFields(ref) {
+  return {
+    attachmentId: ref.attachmentId,
+    mediaType: ref.mediaType,
+    bytes: ref.bytes,
+    width: ref.width,
+    height: ref.height,
+    ...ref.name === undefined ? {} : { name: ref.name },
+    ...ref.originalDimensions === undefined ? {} : { originalDimensions: { ...ref.originalDimensions } },
+    ...ref.coordinateSpace === undefined ? {} : { coordinateSpace: { ...ref.coordinateSpace } },
+  }
+}
+
 /** How many reference images a single call may carry. */
 export const MAX_REFS = 5
 

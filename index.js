@@ -43,6 +43,7 @@ import {
   hasSizeFallback,
   HttpStatusError,
   imageLiteText,
+  imageRefFields,
   isGeneratedImagePath,
   isImageInDir,
   isValidImageRef,
@@ -63,7 +64,7 @@ export const inject = ['tools']
 export const RPC_CHANNEL = '/image-gen-lite'
 
 // Keep in sync with package.json's version; manifest.test.js enforces it.
-const USER_AGENT = 'dsh-image-lite/0.4.0'
+const USER_AGENT = 'dsh-image-lite/0.5.0'
 const SUPPORTED_FORMAT = 'openai-images'
 
 /**
@@ -377,25 +378,13 @@ async function generateImages({ active, aspect, prompt, quality, refs, apiKey, s
 
 function refToImageRef(ref) {
   return {
+    ...imageRefFields(ref),
     attachmentId: AttachmentId(ref.attachmentId),
-    mediaType: ref.mediaType,
-    bytes: ref.bytes,
-    width: ref.width,
-    height: ref.height,
-    ...ref.name === undefined ? {} : { name: ref.name },
-    ...ref.originalDimensions === undefined ? {} : { originalDimensions: ref.originalDimensions },
   }
 }
 
 function plainRef(ref) {
-  return {
-    attachmentId: ref.attachmentId,
-    mediaType: ref.mediaType,
-    bytes: ref.bytes,
-    width: ref.width,
-    height: ref.height,
-    ...ref.name === undefined ? {} : { name: ref.name },
-  }
+  return imageRefFields(ref)
 }
 
 /**
@@ -515,6 +504,14 @@ function createLiteTool(ctx, readActive, readAspect, readOutputDir) {
             width: { type: 'integer', required: true },
             height: { type: 'integer', required: true },
             name: { type: 'string' },
+            coordinateSpace: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                width: { type: 'integer', required: true },
+                height: { type: 'integer', required: true },
+              },
+            },
             originalDimensions: {
               type: 'object',
               additionalProperties: false,
@@ -548,6 +545,22 @@ function createLiteTool(ctx, readActive, readAspect, readOutputDir) {
                 width: { type: 'integer', required: true },
                 height: { type: 'integer', required: true },
                 name: { type: 'string' },
+                coordinateSpace: {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: {
+                    width: { type: 'integer', required: true },
+                    height: { type: 'integer', required: true },
+                  },
+                },
+                originalDimensions: {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: {
+                    width: { type: 'integer', required: true },
+                    height: { type: 'integer', required: true },
+                  },
+                },
               },
             },
           },
@@ -627,27 +640,13 @@ function failure(error) {
  * abort signal as the third argument, so a client disconnect now actually
  * cancels in-flight work instead of being dropped on the floor.
  *
- * Enter through `connection.register(owner, …)`, never its `rpc.handle` sugar:
- * that getter takes the owner from Connection's own context, where
- * `owner.webServer` throws "cannot get property webServer without inject" and
- * the route silently never mounts (reproduced against cordis 4.1.0 — plain
- * `rpc.handle`, `ctx.connection.rpc.handle` and destructured `rpc.handle` all
- * fail the same way). Passing this inject scope explicitly is what makes
- * `owner.webServer` resolvable, so `webServer` also has to stay in the inject
- * list.
- *
- * The previous implementation mounted a prefix route of its own and
- * re-implemented the envelope; that copy drifted from the platform (no
- * cancellation, no body cap) and has been removed.
+ * The supported rc.1 host preserves this plugin's inject scope through
+ * `connection.rpc.handle`. Its public registry owns the prefix route and
+ * mounts it through the webServer declared here.
  */
 function registerRpc(ctx, readActive, readAspect, readOutputDir, readProviders) {
   ctx.inject(['connection', 'webServer'], (scoped) => {
     const connection = scoped.get('connection')
-    if (connection === undefined) return
-    if (typeof connection.register !== 'function') {
-      scoped.logger?.warn?.('dsh-image-lite: this host has no connection.register; the 生图工作台 panel has no RPC channel')
-      return
-    }
     async function handleRpc(endpoint, payload, signal) {
       try {
         if (typeof payload !== 'object' || payload === null) throw new BadRequest('payload must be an object')
@@ -789,7 +788,7 @@ function registerRpc(ctx, readActive, readAspect, readOutputDir, readProviders) 
         return failure(error)
       }
     }
-    connection.register(scoped, RPC_CHANNEL, handleRpc)
+    return connection.rpc.handle(RPC_CHANNEL, handleRpc)
   })
 }
 

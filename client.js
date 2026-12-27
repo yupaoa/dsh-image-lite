@@ -94,17 +94,6 @@ window.__ModuleLoader__.load({
         React.createElement('circle', { cx: 13.4, cy: 15.3, r: 1.85, fill: '#539CFA' }),
       )
     }
-    // A `position: fixed` overlay is still clipped when an ancestor creates a
-    // containing block (`transform` / `filter` / `contain`) — the right sidebar
-    // does. A portal into document.body keeps the lightbox on the real viewport,
-    // full-window, like the viewer the conversation uses for its own images.
-    let portalFactory = null
-    try {
-      const reactDom = require('react-dom')
-      if (typeof reactDom?.createPortal === 'function') portalFactory = reactDom.createPortal
-    } catch {
-      portalFactory = null
-    }
     const ENTRY_NS = 'image-gen-lite'
     const LOCALE_NS = 'image-gen-lite'
     const RPC_CHANNEL = '/image-gen-lite'
@@ -384,7 +373,7 @@ window.__ModuleLoader__.load({
       error: { margin: 0, fontSize: 12, lineHeight: '18px', color: 'var(--dsw-alias-state-error-primary)' },
       danger: { color: 'var(--dsw-alias-state-error-primary)', borderColor: 'var(--dsw-alias-state-error-primary)' },
       drop: { border: '1px dashed var(--dsw-alias-border-l2)', borderRadius: 8, padding: 8, outline: 'none', transition: 'border-color .12s, background .12s' },
-      dropActive: { borderColor: 'var(--dsw-alias-state-focus-border, #4c8dff)', background: 'var(--dsw-alias-interactive-bg-hover)' },
+      dropActive: { borderColor: 'var(--dsw-alias-state-business-primary, #4c8dff)', background: 'var(--dsw-alias-interactive-bg-hover)' },
       hintActive: { color: 'var(--dsw-alias-label-primary)' },
       grid: { display: 'flex', flexWrap: 'wrap', gap: 8 },
       resultCard: {
@@ -413,13 +402,14 @@ window.__ModuleLoader__.load({
       tag.textContent = [
         '.dsh-igl-select{--dsh-igl-surface:var(--dsw-static-neutral-bluish-00,#ffffff);box-sizing:border-box;appearance:none;-webkit-appearance:none;height:36px;padding:0 34px 0 12px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.35));border-radius:10px;background-color:var(--dsh-igl-surface);background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%278%27 height=%275%27%3E%3Cpath d=%27M1 1l3 3 3-3%27 fill=%27none%27 stroke=%27%238a92a0%27 stroke-width=%271.4%27 stroke-linecap=%27round%27/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;color:var(--dsw-alias-label-primary,#f2f3f5);font:inherit;font-size:13px;line-height:20px;cursor:pointer;outline:none;transition:border-color .14s ease}',
         '.dsh-igl-select:hover:not(:disabled){border-color:var(--dsw-alias-border-l3,var(--dsw-alias-border-l2,rgba(128,128,128,.5)))}',
-        '.dsh-igl-select:focus-visible{outline:2px solid var(--dsw-alias-state-focus-border,#5b9dff);outline-offset:2px}',
+        '.dsh-igl-select:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#5b9dff));outline-offset:2px}',
         '.dsh-igl-select:disabled{opacity:.45;cursor:default}',
         '.dsh-igl-select option{background-color:var(--dsh-igl-surface);color:var(--dsw-alias-label-primary,#f2f3f5)}',
         'body[data-ds-dark-theme] .dsh-igl-select{--dsh-igl-surface:var(--dsw-static-neutral-bluish-875,#1e1f26)}',
         '@media (prefers-reduced-motion:reduce){.dsh-igl-select{transition:none}}',
         '.dsh-igl-input{box-sizing:border-box;height:32px;width:100%;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:0 10px;font:inherit;font-size:14px;line-height:22px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}',
-        '.dsh-igl-input:focus{outline:none;border-color:var(--dsw-alias-interactive-bg-selected,var(--dsw-alias-border-l3))}',
+        '.dsh-igl-input:focus{outline:none;border-color:var(--dsw-alias-state-business-primary,var(--dsw-alias-border-l3))}',
+        '.dsh-igl-input:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#5b9dff));outline-offset:2px}',
         '.dsh-igl-btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:28px;padding:0 10px;border-radius:14px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}',
         '.dsh-igl-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
         '.dsh-igl-btn:disabled{opacity:.5;cursor:default}',
@@ -443,6 +433,9 @@ window.__ModuleLoader__.load({
         '.dsh-igl-candidate input{flex:none;margin:0;accent-color:var(--dsw-alias-button-primary-fill,#3b82f6)}',
         '.dsh-igl-candidate.added{cursor:default;opacity:.6}',
       ].join('')
+      return () => {
+        if (tag.parentNode) tag.remove()
+      }
     }
 
     // ------------------------------------------------------------ storage + share
@@ -766,9 +759,9 @@ window.__ModuleLoader__.load({
       return value?.sidebarEnabled !== false
     }
 
-    /** The credentials Remote, however this runtime exposes it. */
+    /** The credentials Remote, scoped by the nested service inject. */
     function credentialsOf(ctx) {
-      return ctx?.remote?.credentials ?? ctx?.get?.('remote')?.credentials
+      return ctx.remote.credentials
     }
 
     /** Key-state for a list of credential names, from the credentials Remote. */
@@ -826,7 +819,7 @@ window.__ModuleLoader__.load({
 
     // ------------------------------------------------------------ image tile
 
-    function ImageTile({ image, load, t, onUse }) {
+    function ImageTile({ image, load, t, onUse, Portal }) {
       const [src, setSrc] = React.useState(null)
       const [failed, setFailed] = React.useState(false)
       const [open, setOpen] = React.useState(false)
@@ -861,7 +854,7 @@ window.__ModuleLoader__.load({
           'aria-label': t('tvView'),
           onClick: () => setOpen(true),
         }, React.createElement('img', { src, alt: t('tvImage'), style: css.chipImg })),
-        open ? React.createElement(ImageLightbox, { src, t, onClose: () => setOpen(false) }) : null,
+        open ? React.createElement(ImageLightbox, { src, t, onClose: () => setOpen(false), Portal }) : null,
         onUse ? React.createElement('button', {
           type: 'button', className: 'dsh-igl-btn',
           title: t('useThisHint'),
@@ -870,7 +863,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function ImageLightbox({ src, t, onClose }) {
+    function ImageLightbox({ src, t, onClose, Portal }) {
       React.useEffect(() => {
         const onKey = (event) => { if (event.key === 'Escape') onClose() }
         window.addEventListener('keydown', onKey)
@@ -925,9 +918,9 @@ window.__ModuleLoader__.load({
         ),
       )
 
-      // No portal runtime (older bundle): still better than a clipped overlay.
-      if (!portalFactory || typeof document === 'undefined') return overlay
-      return portalFactory(overlay, document.body)
+      // The slot's DocumentPortal keeps the overlay on the real viewport,
+      // full-window, without escaping this plugin's DOM scope.
+      return React.createElement(Portal, null, overlay)
     }
 
     // ---------------------------------------------------------------- toolview
@@ -965,6 +958,7 @@ window.__ModuleLoader__.load({
     }
 
     function LiteToolview(props) {
+      const Portal = props.useDocumentPortal()
       const { block } = props
       const t = props.t ?? translateFactory(en)
       if (block === undefined) return null
@@ -972,11 +966,11 @@ window.__ModuleLoader__.load({
       const settled = phase === 'result'
       const argsRaw = (settled ? block.call?.argsRaw : block.argsRaw) ?? ''
       const images = settled ? blockImages(block) : []
-      // Plain closures: this component owns no hooks, so the early return
-      // above stays safe (ImageTile owns its own hook effects).
+      // The official slot portal hook is called unconditionally above; these
+      // remaining helpers are plain closures and ImageTile owns its own effects.
       const selfLoad = (image, cwd) => createImageLoader(props.ctx, props.rpc, props.sessionId)(image, cwd)
       const load = (image, cwd) => {
-        if (image?.attachment && typeof props.loadImage === 'function') {
+        if (image?.attachment) {
           return Promise.resolve(props.loadImage(image.attachment))
         }
         return selfLoad(image, cwd ?? props.cwd)
@@ -999,6 +993,7 @@ window.__ModuleLoader__.load({
               image,
               load,
               t,
+              Portal,
               onUse: image.attachment && props.sessionId
                 ? () => shareRefsWithPanel(props.sessionId, [image.attachment])
                 : undefined,
@@ -1157,7 +1152,7 @@ window.__ModuleLoader__.load({
       // Stale: the selection names a provider/model the library no longer has.
       const activeProvider = active?.providerId ? providers.find((p) => p.id === active.providerId) : undefined
       const activeStale = !!active?.providerId && !(activeProvider?.models ?? []).some((m) => m?.id === active?.modelId)
-      const rpc = typeof ctx.get === 'function' ? ctx.get('connection')?.rpc : undefined
+      const rpc = ctx.get('connection').rpc
 
       return React.createElement('div', { style: css.card },
         React.createElement('p', { style: css.heading }, t('cardTitle')),
@@ -1262,7 +1257,7 @@ window.__ModuleLoader__.load({
 
     /** One boolean row: a pill switch plus its label and hint. */
     function ToggleRow({ label, hint, checked, disabled, onChange }) {
-      const onColor = 'var(--dsw-alias-state-focus-border, #4c8dff)'
+      const onColor = 'var(--dsw-alias-state-business-primary, #4c8dff)'
       const offColor = 'var(--dsw-alias-border-l2, #555)'
       return React.createElement('div', {
         style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
@@ -1293,12 +1288,8 @@ window.__ModuleLoader__.load({
     async function pickFolderPath(ctx) {
       const bridge = globalThis.__DSH_DIRECTORY_PICKER__
       if (bridge !== undefined && typeof bridge.pick === 'function') return await bridge.pick()
-      // Read the service through ctx.get, never as `ctx.uiWorkspace`: on cordis
-      // 4.x a service that is not in `inject` throws "cannot get property ...
-      // without inject" on access, which would skip this fallback entirely
-      // instead of reaching it (same trap as the host-side webServer mount).
-      let ui
-      try { ui = typeof ctx?.get === 'function' ? ctx.get('uiWorkspace') : undefined } catch { ui = undefined }
+      // Optional service: use ctx.get rather than ungated ctx.uiWorkspace access.
+      const ui = ctx.get('uiWorkspace')
       if (ui !== undefined && typeof ui.pickDirectory === 'function') return await ui.pickDirectory()
       throw new Error('image_generate_lite: this runtime exposes no directory picker')
     }
@@ -1897,6 +1888,7 @@ window.__ModuleLoader__.load({
     }
 
     function StudioBody(props) {
+      const Portal = props.useDocumentPortal()
       const t = props.t ?? translateFactory(en)
       const { ctx, rpc, sessionId, liteForm, useSessions } = props
       const [store, updateStore] = useSessionStore(sessionId)
@@ -1920,8 +1912,7 @@ window.__ModuleLoader__.load({
 
       React.useEffect(() => { setPrompt(store.prompt) }, [store.prompt])
 
-      const sessionsUse = typeof useSessions === 'function' ? useSessions : undefined
-      const cwd = sessionsUse ? sessionsUse((all) => all.byId?.[sessionId]?.cwd) : undefined
+      const cwd = useSessions((all) => all.byId?.[sessionId]?.cwd)
 
       const providers = Array.isArray(liteSnap.value?.providers) ? liteSnap.value.providers : []
       const options = React.useMemo(() => modelOptionsFrom(providers), [providers])
@@ -2165,7 +2156,7 @@ window.__ModuleLoader__.load({
               ? React.createElement('p', { className: 'dsh-igl-empty', style: { margin: 0 } }, t('refsEmpty'))
               : React.createElement('div', { style: css.grid },
                 store.refs.map((ref) => React.createElement('div', { key: ref.attachmentId, style: { position: 'relative' } },
-                  React.createElement(ImageTile, { image: { attachment: ref }, load, t }),
+                  React.createElement(ImageTile, { image: { attachment: ref }, load, t, Portal }),
                   React.createElement('button', {
                     type: 'button', className: 'dsh-igl-icon',
                     style: {
@@ -2221,6 +2212,7 @@ window.__ModuleLoader__.load({
                     image: { attachment: ref },
                     load,
                     t,
+                    Portal,
                     onUse: () => useThis(ref),
                   })))
                 : React.createElement('p', { style: css.hint }, (result.paths ?? []).join(', ')),
@@ -2250,26 +2242,8 @@ window.__ModuleLoader__.load({
       }, React.createElement(IconSparkle, { size: 16 }))
     }
 
-    // ---------------------------------------------------------------- configForms
-
-    /**
-     * Guard against runtimes without the configuration forms service:
-     * an inert scope keeps the panel mounted (read-only, nothing to pick).
-     */
-    function formScope(form) {
-      if (!form || typeof form.getSnapshot !== 'function' || typeof form.mutate !== 'function') {
-        return {
-          getSnapshot: () => ({ status: 'unavailable', value: undefined, writable: false, revision: undefined }),
-          subscribe: () => () => {},
-          mutate: () => Promise.resolve(false),
-        }
-      }
-      return form
-    }
-
     // ---------------------------------------------------------------- inject + apply
 
-    // 'settingsScope' was removed in DSH 0.1.7 (replaced by 'configForms').
     const inject = [
       'slots',
       'locale',
@@ -2277,7 +2251,7 @@ window.__ModuleLoader__.load({
       'sidebarRightTabs',
       'connection',
       'remote',
-      'remote.credentials',
+      'remote:credentials',
       'configForms',
       'uiConversation',
       'sessions',
@@ -2301,9 +2275,10 @@ window.__ModuleLoader__.load({
     }
 
     function apply(ctx) {
-      softly('studio styles', ensurePanelCss)
+      softly('studio styles', () => ctx.effect(() => ensurePanelCss(), 'dsh-image-lite: panel styles'))
       const t = ctx.locale.bind(LOCALE_NS)
-      const lite = formScope(ctx.get('configForms')?.get?.(ENTRY_NS) ?? ctx.configForms?.get?.(ENTRY_NS))
+      const lite = ctx.get('configForms').get(ENTRY_NS)
+      const rpc = ctx.get('connection').rpc
 
       softly('copy dictionaries', () => ctx.effect(
         () => ctx.locale.register(LOCALE_NS, { zh, en }),
@@ -2348,7 +2323,7 @@ window.__ModuleLoader__.load({
             inject: (sessionId) => ({
               sessionId,
               ctx,
-              rpc: ctx.get('connection')?.rpc ?? ctx.connection?.rpc,
+              rpc,
               liteForm: lite,
             }),
           }, StudioBody)))
@@ -2368,8 +2343,7 @@ window.__ModuleLoader__.load({
             locale: LOCALE_NS,
             inject: () => ({
               openStudio: () => {
-                const controller = ctx.get('sidebarRight') ?? ctx.sidebarRight
-                controller?.openTab?.(TAB_KIND)
+                ctx.get('sidebarRight').openTab(TAB_KIND)
               },
             }),
           }, CornerButton)))
@@ -2388,7 +2362,7 @@ window.__ModuleLoader__.load({
           mount()
         }
         if (mountedEnabled) mount()
-        const stop = typeof lite.subscribe === 'function' ? lite.subscribe(sync) : undefined
+        const stop = lite.subscribe(sync)
         return () => { try { stop?.() } catch {} release() }
       }, 'dsh-image-lite: sidebar studio'))
 
@@ -2404,19 +2378,16 @@ window.__ModuleLoader__.load({
       }, LiteBundleCard)), 'dsh-image-lite: settings card'))
 
       // 6. The toolview for image_generate_lite.
-      const rpc = ctx.get('connection')?.rpc ?? ctx.connection?.rpc
-      if (rpc) {
-        softly('toolview', () => ctx.effect(() => ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
-          name: 'tool.call.toolview',
-          key: TOOL_NAME,
-          locale: LOCALE_NS,
-          inject: (sessionId) => ({
-            sessionId,
-            ctx,
-            rpc,
-          }),
-        }, LiteToolview)), 'dsh-image-lite: toolview'))
-      }
+      softly('toolview', () => ctx.effect(() => ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
+        name: 'tool.call.toolview',
+        key: TOOL_NAME,
+        locale: LOCALE_NS,
+        inject: (sessionId) => ({
+          sessionId,
+          ctx,
+          rpc,
+        }),
+      }, LiteToolview)), 'dsh-image-lite: toolview'))
     }
 
     exports.apply = apply

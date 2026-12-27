@@ -141,7 +141,7 @@ test('client module id and factory', () => {
   assert.equal(typeof module.apply, 'function')
   assert.deepEqual(module.inject, [
     'slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'connection',
-    'remote', 'remote.credentials', 'configForms', 'uiConversation', 'sessions',
+    'remote', 'remote:credentials', 'configForms', 'uiConversation', 'sessions',
   ])
 })
 
@@ -523,7 +523,7 @@ test('the sidebar studio can be switched off from the settings card', () => {
   assert.match(clientSource, /let mountedEnabled = sidebarStudioEnabled\(lite\)/)
   assert.match(clientSource, /const sync = \(\) => \{\s+const enabled = sidebarStudioEnabled\(lite\)\s+if \(enabled === mountedEnabled\) return/)
   assert.doesNotMatch(clientSource, /const sync = \(\) => \{ release\(\); mount\(\) \}/)
-  assert.match(clientSource, /const stop = typeof lite\.subscribe === 'function' \? lite\.subscribe\(sync\) : undefined/)
+  assert.match(clientSource, /const stop = lite\.subscribe\(sync\)/)
   assert.match(clientSource, /\{ op: 'set', path: \['sidebarEnabled'\], value: next \}/)
   assert.match(clientSource, /role: 'switch'/)
   assert.match(clientSource, /'aria-checked': checked/)
@@ -535,11 +535,11 @@ test('the sidebar studio can be switched off from the settings card', () => {
 test('the image lightbox is a full-window viewer, not a pane-local overlay', () => {
   // A `position: fixed` overlay is still clipped by an ancestor that creates a
   // containing block (transform / filter / contain) — the right sidebar does.
-  // The lightbox therefore has to be portalled into document.body.
-  assert.match(clientSource, /let portalFactory = null/)
-  assert.match(clientSource, /require\(['"]react-dom['"]\)/)
-  assert.match(clientSource, /portalFactory = reactDom\.createPortal/)
-  assert.match(clientSource, /return portalFactory\(overlay, document\.body\)/)
+  // rc.1 supplies the official slot hook for that portal; no react-dom
+  // fallback remains in the plugin.
+  assert.match(clientSource, /const Portal = props\.useDocumentPortal\(\)/)
+  assert.match(clientSource, /React\.createElement\(Portal, null, overlay\)/)
+  assert.doesNotMatch(clientSource, /portalFactory|createPortal|require\(['"]react-dom['"]\)/)
 
   // Geometry: pinned to the viewport, inset by the desktop title bar band, above
   // every DSH layer. The band is what keeps the close button clear of the
@@ -559,8 +559,6 @@ test('the image lightbox is a full-window viewer, not a pane-local overlay', () 
   assert.match(clientSource, /document\.body\.style\.overflow = 'hidden'/)
   assert.match(clientSource, /document\.body\.style\.overflow = previousOverflow/)
 
-  // The fallback (no react-dom in the module registry) must still render.
-  assert.match(clientSource, /if \(!portalFactory \|\| typeof document === 'undefined'\) return overlay/)
 })
 
 test('a running generation can be cancelled, and leaving the panel cancels it', () => {

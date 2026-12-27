@@ -54,6 +54,27 @@ test('panel CSS refreshes the existing tagged sheet instead of keeping stale rul
   assert.equal(document.querySelectorAll(STYLE_SELECTOR).length, 1, 'a fresh page still gets the sheet')
 })
 
+test('panel CSS is disposable, so plugin unload does not leave a stylesheet behind', () => {
+  document.head.innerHTML = ''
+  const dispose = ensurePanelCss()
+  assert.equal(typeof dispose, 'function')
+  assert.equal(document.querySelectorAll(STYLE_SELECTOR).length, 1)
+  dispose()
+  assert.equal(document.querySelectorAll(STYLE_SELECTOR).length, 0)
+  dispose()
+  assert.equal(document.querySelectorAll(STYLE_SELECTOR).length, 0, 'cleanup is idempotent')
+})
+
+test('rc.1 focus styling uses the current public tokens instead of retired aliases', () => {
+  assert.doesNotMatch(clientSource, /--dsw-alias-state-focus-border/)
+  assert.doesNotMatch(clientSource, /--dsw-alias-interactive-bg-selected/)
+  assert.match(clientSource, /--dsw-focus-ring-width/)
+  assert.match(clientSource, /--dsw-focus-ring-color/)
+  assert.match(clientSource, /--dsw-alias-state-business-primary/)
+  assert.match(clientSource, /\.dsh-igl-input:focus-visible\{[^}]*outline:/)
+  assert.match(clientSource, /ctx\.effect\(\(\) => ensurePanelCss\(\), ['"]dsh-image-lite: panel styles['"]\)/)
+})
+
 test('native select and option rows use an opaque theme surface and do not change background on hover', () => {
   ensurePanelCss()
   const css = document.querySelector(STYLE_SELECTOR).textContent
